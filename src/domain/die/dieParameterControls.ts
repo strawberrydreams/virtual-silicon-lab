@@ -78,7 +78,13 @@ export function resolveDieParameterControl(die: Die): DieParameterControl | unde
     case 'square':
     case 'circle':
     case 'hexagon':
+    case 'freeform':
       return undefined
+    default: {
+      // Exhaustiveness guard: a future DieShape member breaks this at compile time.
+      const exhaustive: never = die.shape
+      return exhaustive
+    }
   }
 }
 
@@ -101,7 +107,13 @@ export function withDieParameterValue(die: Die, value: number): DieShapeParams |
     case 'square':
     case 'circle':
     case 'hexagon':
+    case 'freeform':
       return undefined
+    default: {
+      // Exhaustiveness guard: a future DieShape member breaks this at compile time.
+      const exhaustive: never = die.shape
+      return exhaustive
+    }
   }
 }
 

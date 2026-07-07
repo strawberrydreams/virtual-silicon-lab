@@ -102,29 +102,95 @@ export type ResolvedScene3D = {
 const BASELINE_LIGHTS: readonly ResolvedLight[] = [
   { kind: 'hemisphere', skyColor: 0xc8dcff, groundColor: 0x08080c, intensity: 1.2 },
   { kind: 'directional', color: 0xfff1e0, intensity: 3.2, position: [1, 2, 1], castShadow: true },
-  { kind: 'directional', color: 0xbcd0ff, intensity: 1.1, position: [-1.5, 1, 1.2], castShadow: false },
-  { kind: 'directional', color: 0xffffff, intensity: 1.6, position: [-0.5, 1.2, -2], castShadow: false },
+  {
+    kind: 'directional',
+    color: 0xbcd0ff,
+    intensity: 1.1,
+    position: [-1.5, 1, 1.2],
+    castShadow: false,
+  },
+  {
+    kind: 'directional',
+    color: 0xffffff,
+    intensity: 1.6,
+    position: [-0.5, 1.2, -2],
+    castShadow: false,
+  },
 ]
 
 const LIGHTING_RIGS: Record<Scene3DLightingPreset, readonly ResolvedLight[]> = {
   studio: BASELINE_LIGHTS,
   'neon-noir': [
     { kind: 'hemisphere', skyColor: 0x42f5ff, groundColor: 0x08020f, intensity: 0.85 },
-    { kind: 'directional', color: 0x66fff0, intensity: 2.7, position: [1.1, 1.8, 0.8], castShadow: true },
-    { kind: 'directional', color: 0xff4fd8, intensity: 1.45, position: [-1.6, 0.9, 1.3], castShadow: false },
-    { kind: 'directional', color: 0xf6f8ff, intensity: 2.05, position: [-0.3, 1.25, -2.2], castShadow: false },
+    {
+      kind: 'directional',
+      color: 0x66fff0,
+      intensity: 2.7,
+      position: [1.1, 1.8, 0.8],
+      castShadow: true,
+    },
+    {
+      kind: 'directional',
+      color: 0xff4fd8,
+      intensity: 1.45,
+      position: [-1.6, 0.9, 1.3],
+      castShadow: false,
+    },
+    {
+      kind: 'directional',
+      color: 0xf6f8ff,
+      intensity: 2.05,
+      position: [-0.3, 1.25, -2.2],
+      castShadow: false,
+    },
   ],
   daylight: [
     { kind: 'hemisphere', skyColor: 0xd9ecff, groundColor: 0x4a4638, intensity: 1.45 },
-    { kind: 'directional', color: 0xfff4d6, intensity: 3.0, position: [0.8, 2.3, 0.6], castShadow: true },
-    { kind: 'directional', color: 0xd7e5ff, intensity: 1.35, position: [-1.8, 1.1, 1.1], castShadow: false },
-    { kind: 'directional', color: 0xffffff, intensity: 1.15, position: [-0.6, 1.4, -1.8], castShadow: false },
+    {
+      kind: 'directional',
+      color: 0xfff4d6,
+      intensity: 3.0,
+      position: [0.8, 2.3, 0.6],
+      castShadow: true,
+    },
+    {
+      kind: 'directional',
+      color: 0xd7e5ff,
+      intensity: 1.35,
+      position: [-1.8, 1.1, 1.1],
+      castShadow: false,
+    },
+    {
+      kind: 'directional',
+      color: 0xffffff,
+      intensity: 1.15,
+      position: [-0.6, 1.4, -1.8],
+      castShadow: false,
+    },
   ],
   dramatic: [
     { kind: 'hemisphere', skyColor: 0x5d7197, groundColor: 0x050507, intensity: 0.65 },
-    { kind: 'directional', color: 0xffd2a0, intensity: 4.1, position: [1.4, 2.4, 0.7], castShadow: true },
-    { kind: 'directional', color: 0x526dff, intensity: 0.55, position: [-1.6, 0.8, 1.4], castShadow: false },
-    { kind: 'directional', color: 0xffffff, intensity: 2.7, position: [-0.4, 1.5, -2.4], castShadow: false },
+    {
+      kind: 'directional',
+      color: 0xffd2a0,
+      intensity: 4.1,
+      position: [1.4, 2.4, 0.7],
+      castShadow: true,
+    },
+    {
+      kind: 'directional',
+      color: 0x526dff,
+      intensity: 0.55,
+      position: [-1.6, 0.8, 1.4],
+      castShadow: false,
+    },
+    {
+      kind: 'directional',
+      color: 0xffffff,
+      intensity: 2.7,
+      position: [-0.4, 1.5, -2.4],
+      castShadow: false,
+    },
   ],
 }
 
@@ -203,7 +269,7 @@ function finiteOr(value: unknown, fallback: number): number {
 
 function wrapRadians(value: number): number {
   const turn = Math.PI * 2
-  let wrapped = ((value + Math.PI) % turn + turn) % turn - Math.PI
+  let wrapped = ((((value + Math.PI) % turn) + turn) % turn) - Math.PI
   if (Object.is(wrapped, -Math.PI)) wrapped = Math.PI
   return wrapped
 }
@@ -239,10 +305,16 @@ function normalizeCameraSettings(
         ] as const)
   return {
     azimuthRadians: wrapRadians(finiteOr(settings.azimuthRadians, Math.PI / 4)),
-    elevationRadians: clamp(finiteOr(settings.elevationRadians, 0.56), MIN_ELEVATION, MAX_ELEVATION),
+    elevationRadians: clamp(
+      finiteOr(settings.elevationRadians, 0.56),
+      MIN_ELEVATION,
+      MAX_ELEVATION,
+    ),
     zoom: clamp(finiteOr(settings.zoom, 0.25), 0, 1),
     ...(targetNudge === undefined ? {} : { targetNudge }),
-    ...(settings.fov === undefined ? {} : { fov: clamp(finiteOr(settings.fov, 42), MIN_FOV, MAX_FOV) }),
+    ...(settings.fov === undefined
+      ? {}
+      : { fov: clamp(finiteOr(settings.fov, 42), MIN_FOV, MAX_FOV) }),
   }
 }
 
@@ -274,7 +346,9 @@ function normalizePersistedCameraSettings(value: unknown): Scene3DCameraSettings
   const targetNudge =
     Array.isArray(value.targetNudge) &&
     value.targetNudge.length === 3 &&
-    value.targetNudge.every((component) => typeof component === 'number' && Number.isFinite(component))
+    value.targetNudge.every(
+      (component) => typeof component === 'number' && Number.isFinite(component),
+    )
       ? ([value.targetNudge[0], value.targetNudge[1], value.targetNudge[2]] as const)
       : undefined
   const fov = typeof value.fov === 'number' && Number.isFinite(value.fov) ? value.fov : undefined
@@ -288,7 +362,9 @@ function normalizePersistedCameraSettings(value: unknown): Scene3DCameraSettings
 }
 
 function isScene3DLightingPreset(value: unknown): value is Scene3DLightingPreset {
-  return typeof value === 'string' && SCENE_3D_LIGHTING_PRESETS.includes(value as Scene3DLightingPreset)
+  return (
+    typeof value === 'string' && SCENE_3D_LIGHTING_PRESETS.includes(value as Scene3DLightingPreset)
+  )
 }
 
 function normalizeLightingSettings(
@@ -344,7 +420,9 @@ function normalizeEnvironmentSettings(
   }
 }
 
-function normalizePersistedEnvironmentSettings(value: unknown): Scene3DEnvironmentSettings | undefined {
+function normalizePersistedEnvironmentSettings(
+  value: unknown,
+): Scene3DEnvironmentSettings | undefined {
   if (!isRecord(value)) return undefined
   if (!isHexColor(value.topColor) || !isHexColor(value.bottomColor)) return undefined
   if (typeof value.exposure !== 'number' || !Number.isFinite(value.exposure)) return undefined
@@ -470,7 +548,12 @@ export function normalizeScene3DSettings(value: unknown): Scene3DSettings | unde
   const lighting = normalizePersistedLightingSettings(value.lighting)
   const environment = normalizePersistedEnvironmentSettings(value.environment)
   const animation = normalizePersistedAnimationSettings(value.animation)
-  if (camera === undefined && lighting === undefined && environment === undefined && animation === undefined) {
+  if (
+    camera === undefined &&
+    lighting === undefined &&
+    environment === undefined &&
+    animation === undefined
+  ) {
     return undefined
   }
   return {
@@ -528,12 +611,10 @@ function resolveCamera(
 function resolveLights(settings: Scene3DLightingSettings | undefined): readonly ResolvedLight[] {
   if (settings === undefined) return BASELINE_LIGHTS
   const lighting = normalizeLightingSettings(settings)!
-  return LIGHTING_RIGS[lighting.preset].map((light) => {
-    if (light.kind === 'hemisphere') {
-      return { ...light, intensity: light.intensity * lighting.intensity }
-    }
-    return { ...light, intensity: light.intensity * lighting.intensity }
-  })
+  return LIGHTING_RIGS[lighting.preset].map((light) => ({
+    ...light,
+    intensity: light.intensity * lighting.intensity,
+  }))
 }
 
 function resolveEnvironment(
@@ -560,7 +641,9 @@ export function cameraSettingsFromPose(
   const horizontalDistance = Math.hypot(offset[0], offset[2])
   const distance = Math.hypot(horizontalDistance, offset[1])
   const zoom =
-    maxDistance === minDistance ? 0 : clamp((distance - minDistance) / (maxDistance - minDistance), 0, 1)
+    maxDistance === minDistance
+      ? 0
+      : clamp((distance - minDistance) / (maxDistance - minDistance), 0, 1)
   const [extentX, extentY, extentZ] = derived.extent
   return normalizeCameraSettings({
     azimuthRadians: Math.atan2(offset[0], offset[2]),
@@ -576,7 +659,9 @@ export function cameraSettingsFromPose(
 }
 
 export function isScene3DLookPresetId(value: unknown): value is Scene3DLookPresetId {
-  return typeof value === 'string' && SCENE_3D_LOOK_PRESET_IDS.includes(value as Scene3DLookPresetId)
+  return (
+    typeof value === 'string' && SCENE_3D_LOOK_PRESET_IDS.includes(value as Scene3DLookPresetId)
+  )
 }
 
 export function resolveScene3DLookPreset(id: Scene3DLookPresetId): Scene3DLookSettings {
@@ -596,7 +681,8 @@ export function resolveScene3D(
   settingsOrDerived: Scene3DSettings | SceneDerivedInputs | undefined,
   maybeDerived?: SceneDerivedInputs,
 ): ResolvedScene3D {
-  const settings = maybeDerived === undefined ? undefined : (settingsOrDerived as Scene3DSettings | undefined)
+  const settings =
+    maybeDerived === undefined ? undefined : (settingsOrDerived as Scene3DSettings | undefined)
   const derived = maybeDerived ?? (settingsOrDerived as SceneDerivedInputs)
   return {
     camera: resolveCamera(settings?.camera, derived),

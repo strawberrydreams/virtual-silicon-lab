@@ -46,9 +46,18 @@ describe('die parameter controls', () => {
     },
   )
 
+  it('carries no parameter control or params for the freeform shape', () => {
+    expect(resolveDieParameterControl(die('freeform'))).toBeUndefined()
+    expect(defaultDieShapeParams('freeform')).toBeUndefined()
+  })
+
   it('updates a scalar parameter through the existing resolver', () => {
     expect(withDieParameterValue(die('rounded-rect'), 0.24)).toEqual({ cornerRadius: 0.24 })
     expect(withDieParameterValue(die('octagon'), 99)).toEqual({ chamfer: 0.35 })
+  })
+
+  it('returns no updated params for the freeform shape', () => {
+    expect(withDieParameterValue(die('freeform'), 0.5)).toBeUndefined()
   })
 
   it('updates notch size without losing its corner', () => {

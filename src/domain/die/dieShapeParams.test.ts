@@ -47,4 +47,8 @@ describe('resolveDieShapeParams', () => {
   it('ignores parameters for legacy shapes', () => {
     expect(resolveDieShapeParams('rect', { chamfer: 0.2 })).toBeUndefined()
   })
+
+  it('carries no params for the freeform shape', () => {
+    expect(resolveDieShapeParams('freeform', { chamfer: 0.2 })).toBeUndefined()
+  })
 })
