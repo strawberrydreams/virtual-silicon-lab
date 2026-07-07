@@ -87,4 +87,22 @@ describe('mapAiDraftToProject', () => {
     })
     expect(bad.theme).toBe('neon')
   })
+
+  it('caps a chip name longer than 80 characters to 80', () => {
+    const longName = 'y'.repeat(100)
+    const project = mapAiDraftToProject({ name: longName, dieShape: 'rect', blocks: [] })
+    expect(project.name).toHaveLength(80)
+    expect(project.name).toBe(longName.slice(0, 80))
+  })
+
+  it('caps a block label longer than 80 characters to 80', () => {
+    const longLabel = 'z'.repeat(100)
+    const draft: AiChipDraft = {
+      dieShape: 'rect',
+      blocks: [{ type: 'CPU', label: longLabel, x: 0.1, y: 0.1, w: 0.2, h: 0.2 }],
+    }
+    const project = mapAiDraftToProject(draft)
+    expect(project.blocks[0].label).toHaveLength(80)
+    expect(project.blocks[0].label).toBe(longLabel.slice(0, 80))
+  })
 })

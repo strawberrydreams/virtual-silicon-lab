@@ -2,7 +2,12 @@ import { buildBlock } from '../blockFactory'
 import { defaultFinishForTheme } from '../material/chipFinish'
 import { createProject } from '../projectFactory'
 import type { BlockType, DieShape, Project, StyleTheme } from '../project'
-import { clampFractionalBlock, KNOWN_BLOCK_TYPES } from './blockClamp'
+import {
+  capBlockLabel,
+  clampFractionalBlock,
+  KNOWN_BLOCK_TYPES,
+  MAX_BLOCK_LABEL,
+} from './blockClamp'
 import type { AiChipDraft } from './aiChipDraft'
 
 const DIE_SHAPES: ReadonlySet<string> = new Set<DieShape>(['rect', 'square', 'circle', 'hexagon'])
@@ -22,7 +27,7 @@ const THEMES: ReadonlySet<string> = new Set<StyleTheme>([
  * bounding clamp for all die shapes (shape-aware clamping is deferred to a later milestone).
  */
 export function mapAiDraftToProject(draft: AiChipDraft, id?: string, now?: number): Project {
-  const name = draft.name?.trim() ? draft.name.trim() : 'AI Draft Chip'
+  const name = draft.name?.trim() ? draft.name.trim().slice(0, MAX_BLOCK_LABEL) : 'AI Draft Chip'
   const project = createProject(name, id, now)
   const shape = DIE_SHAPES.has(draft.dieShape) ? draft.dieShape : 'rect'
   project.die = { ...project.die, shape }
@@ -39,7 +44,7 @@ export function mapAiDraftToProject(draft: AiChipDraft, id?: string, now?: numbe
     project.blocks.push({
       ...built,
       ...rect,
-      label: block.label,
+      label: capBlockLabel(block.label),
       zIndex: z,
     })
     z += 1

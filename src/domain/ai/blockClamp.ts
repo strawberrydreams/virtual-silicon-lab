@@ -4,6 +4,19 @@ import { BLOCK_TYPES } from '../project'
 export const KNOWN_BLOCK_TYPES: ReadonlySet<string> = new Set<string>(BLOCK_TYPES)
 
 const MIN_SIZE = 24
+export const MAX_BLOCK_LABEL = 80
+
+/**
+ * Caps an AI-produced label/name to a bounded length so adversarial AI copy can't inflate the
+ * project payload. Treats anything that isn't a non-empty string as absent.
+ */
+export function capBlockLabel(
+  value: string | undefined,
+  max: number = MAX_BLOCK_LABEL,
+): string | undefined {
+  if (typeof value !== 'string' || value === '') return undefined
+  return value.slice(0, max)
+}
 
 function clamp(value: number, lo: number, hi: number): number {
   if (!Number.isFinite(value)) return lo

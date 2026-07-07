@@ -34,11 +34,7 @@ describe('resolveAiSuggestionBlock', () => {
   })
 
   it('clamps an out-of-bounds suggestion inside the die', () => {
-    const block = resolveAiSuggestionBlock(
-      project,
-      { type: 'GPU', x: 5, y: 5, w: 9, h: 9 },
-      'b1',
-    )!
+    const block = resolveAiSuggestionBlock(project, { type: 'GPU', x: 5, y: 5, w: 9, h: 9 }, 'b1')!
     const { width, height } = project.die
     expect(block.x).toBeGreaterThanOrEqual(0)
     expect(block.y).toBeGreaterThanOrEqual(0)
@@ -53,5 +49,25 @@ describe('resolveAiSuggestionBlock', () => {
       'b1',
     )!
     expect(block).toMatchObject({ x: 0, y: 0, w: 24, h: 24 })
+  })
+
+  it('caps a label longer than 80 characters to 80', () => {
+    const longLabel = 'x'.repeat(100)
+    const block = resolveAiSuggestionBlock(
+      project,
+      { type: 'Cache', label: longLabel, x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+      'b1',
+    )!
+    expect(block.label).toHaveLength(80)
+    expect(block.label).toBe(longLabel.slice(0, 80))
+  })
+
+  it('leaves an undefined label undefined', () => {
+    const block = resolveAiSuggestionBlock(
+      project,
+      { type: 'Cache', x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+      'b1',
+    )!
+    expect(block.label).toBeUndefined()
   })
 })
