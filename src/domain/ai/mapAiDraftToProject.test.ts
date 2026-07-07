@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CURRENT_SCHEMA_VERSION } from '../project'
-import { clampFractionalBlock } from './blockClamp'
+import { clampFractionalBlock, MAX_BLOCK_LABEL } from './blockClamp'
 import { mapAiDraftToProject } from './mapAiDraftToProject'
 import type { AiChipDraft } from './aiChipDraft'
 
@@ -91,8 +91,8 @@ describe('mapAiDraftToProject', () => {
   it('caps a chip name longer than 80 characters to 80', () => {
     const longName = 'y'.repeat(100)
     const project = mapAiDraftToProject({ name: longName, dieShape: 'rect', blocks: [] })
-    expect(project.name).toHaveLength(80)
-    expect(project.name).toBe(longName.slice(0, 80))
+    expect(project.name).toHaveLength(MAX_BLOCK_LABEL)
+    expect(project.name).toBe(longName.slice(0, MAX_BLOCK_LABEL))
   })
 
   it('caps a block label longer than 80 characters to 80', () => {
@@ -102,7 +102,7 @@ describe('mapAiDraftToProject', () => {
       blocks: [{ type: 'CPU', label: longLabel, x: 0.1, y: 0.1, w: 0.2, h: 0.2 }],
     }
     const project = mapAiDraftToProject(draft)
-    expect(project.blocks[0].label).toHaveLength(80)
-    expect(project.blocks[0].label).toBe(longLabel.slice(0, 80))
+    expect(project.blocks[0].label).toHaveLength(MAX_BLOCK_LABEL)
+    expect(project.blocks[0].label).toBe(longLabel.slice(0, MAX_BLOCK_LABEL))
   })
 })

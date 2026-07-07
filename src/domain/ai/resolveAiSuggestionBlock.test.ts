@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createProject } from '../projectFactory'
+import { MAX_BLOCK_LABEL } from './blockClamp'
 import type { AiLayoutSuggestion } from './aiLayoutSuggestion'
 import { resolveAiSuggestionBlock } from './resolveAiSuggestionBlock'
 
@@ -34,7 +35,11 @@ describe('resolveAiSuggestionBlock', () => {
   })
 
   it('clamps an out-of-bounds suggestion inside the die', () => {
-    const block = resolveAiSuggestionBlock(project, { type: 'GPU', x: 5, y: 5, w: 9, h: 9 }, 'b1')!
+    const block = resolveAiSuggestionBlock(
+      project,
+      { type: 'GPU', x: 5, y: 5, w: 9, h: 9 },
+      'b1',
+    )!
     const { width, height } = project.die
     expect(block.x).toBeGreaterThanOrEqual(0)
     expect(block.y).toBeGreaterThanOrEqual(0)
@@ -58,8 +63,8 @@ describe('resolveAiSuggestionBlock', () => {
       { type: 'Cache', label: longLabel, x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
       'b1',
     )!
-    expect(block.label).toHaveLength(80)
-    expect(block.label).toBe(longLabel.slice(0, 80))
+    expect(block.label).toHaveLength(MAX_BLOCK_LABEL)
+    expect(block.label).toBe(longLabel.slice(0, MAX_BLOCK_LABEL))
   })
 
   it('leaves an undefined label undefined', () => {
