@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Point } from './dieOutline'
 import { clampBlockToPolygon, pointInPolygon } from './polygonClamp'
+import { polygonInteriorPoint } from './polygonInterior'
 
 const square: Point[] = [
   { x: 0, y: 0 },
@@ -86,5 +87,42 @@ describe('clampBlockToPolygon — shrink and concave outlines', () => {
   it('keeps a block out of an L-shape notch', () => {
     const result = clampBlockToPolygon({ x: 420, y: 420, w: 80, h: 80 }, lShape, { x: 200, y: 200 })
     expect(corners(result).every((corner) => pointInPolygon(corner, lShape))).toBe(true)
+  })
+})
+
+describe('clampBlockToPolygon — concave anchor containment (CP1-2)', () => {
+  it('keeps the block inside the polygon even when the anchor has no clearance', () => {
+    // The reflex vertex of lShape (300, 300) has zero clearance: any block
+    // centered there pokes into the notch. clampBlockToPolygon must shrink toward
+    // that anchor while never returning a block that escapes the die — containment
+    // wins over size. (There is deliberately no minimum-size floor: a floor could
+    // only ever produce a die-escaping block here.)
+    const result = clampBlockToPolygon({ x: 0, y: 0, w: 900, h: 900 }, lShape, { x: 300, y: 300 })
+    expect(corners(result).every((corner) => pointInPolygon(corner, lShape))).toBe(true)
+  })
+
+  it('does not collapse the real concave-freeform block that previously vanished (CP1-2 regression)', () => {
+    // Real repro from globalReflow.test.ts's "concave freeform" fixture: before
+    // fix #1, resolveDieOutline's vertex-average centroid landed exactly on this
+    // outline's reflex vertex (240, 160) and this exact pre-clamp "io" block
+    // collapsed to { x: 240, y: 160, w: 0, h: 0 }. With the guaranteed-interior
+    // anchor the anchor now has real clearance, so the block keeps a non-zero
+    // size AND stays inside.
+    const freeform: Point[] = [
+      { x: 0, y: 0 },
+      { x: 480, y: 0 },
+      { x: 480, y: 160 },
+      { x: 240, y: 160 },
+      { x: 240, y: 320 },
+      { x: 0, y: 320 },
+    ]
+    const centroid = polygonInteriorPoint(freeform)
+    const block = { x: 248, y: 168, w: 78.66588121234234, h: 44.95193212133848 }
+
+    const result = clampBlockToPolygon(block, freeform, centroid)
+
+    expect(result.w).toBeGreaterThan(0)
+    expect(result.h).toBeGreaterThan(0)
+    expect(corners(result).every((corner) => pointInPolygon(corner, freeform))).toBe(true)
   })
 })

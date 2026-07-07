@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Die, DieShape } from '../project'
 import { outlineToPolygon, resolveDieOutline } from './dieOutline'
+import { pointInPolygon } from './polygonClamp'
 
 const die = (overrides: Partial<Die>): Die => ({
   shape: 'rect',
@@ -125,6 +126,32 @@ describe('resolveDieOutline', () => {
       { x: 100, y: 0 },
       { x: 50, y: 200 },
     ])
+  })
+
+  it('resolves a concave freeform centroid to a point strictly inside the outline, not the reflex vertex', () => {
+    // CP1-2: the naive vertex average of this outline lands exactly on the
+    // reflex ("notch") vertex at (240, 160), which previously made
+    // clampBlockToPolygon collapse reflowed blocks to 0x0 (see globalReflow.test.ts).
+    const outline = resolveDieOutline(
+      die({
+        shape: 'freeform',
+        width: 480,
+        height: 320,
+        freeform: {
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 1, y: 0.5 },
+            { x: 0.5, y: 0.5 },
+            { x: 0.5, y: 1 },
+            { x: 0, y: 1 },
+          ],
+        },
+      }),
+    )
+    const polygon = outlineToPolygon(outline)
+    expect(pointInPolygon(outline.centroid, polygon)).toBe(true)
+    expect(outline.centroid).not.toEqual({ x: 240, y: 160 })
   })
 
   it('falls back to a full-frame rectangle when freeform data is missing', () => {

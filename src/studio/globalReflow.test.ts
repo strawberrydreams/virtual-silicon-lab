@@ -306,6 +306,10 @@ describe('reflowBlocksGlobally', () => {
     })
 
     for (const candidate of result) {
+      // CP1-2: a concave freeform outline must never collapse a reflowed block to
+      // a 0x0 point when re-clamping to the true die polygon.
+      expect(candidate.w).toBeGreaterThan(0)
+      expect(candidate.h).toBeGreaterThan(0)
       for (const corner of rotatedCorners(candidate)) {
         expect(pointInPolygon(corner, polygon)).toBe(true)
       }

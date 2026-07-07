@@ -119,6 +119,14 @@ export function clampBlockToPolygon(
       failingScale = scale
     }
   }
+  // CP1-2: return the contained fittingScale unchanged. By the monotonicity of
+  // the bisection above this is the largest scale whose block is fully inside the
+  // polygon, so any larger scale would push a corner outside the die. We do NOT
+  // floor it to a minimum size: clampBlockToPolygon must never return a block
+  // that escapes the polygon. The 0x0 collapse this function used to hit is
+  // already prevented upstream by the guaranteed-interior anchor centroid
+  // (polygonInteriorPoint in dieOutline.ts) plus degenerate-polygon rejection
+  // (resolveFreeformVertices), so no size floor is needed here.
   const fitted = placedAtCentroid(block, centroid, fittingScale)
   return { x: fitted.x, y: fitted.y, w: fitted.w, h: fitted.h }
 }
