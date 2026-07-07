@@ -30,23 +30,42 @@ export function isStyleTheme(value: unknown): value is StyleTheme {
 }
 export type BlockCategory = 'real' | 'fantasy'
 
-export type BlockType =
-  | 'CPU'
-  | 'GPU'
-  | 'DSP'
-  | 'SRAM'
-  | 'Cache'
-  | 'DAC'
-  | 'ADC'
-  | 'PLL'
-  | 'IO'
-  | 'USB'
-  | 'EmotionEngine'
-  | 'DreamSynth'
-  | 'QuantumMemory'
-  | 'ConsciousnessProcessor'
-  | 'RealityDistortionUnit'
-  | 'TimeCore'
+/** Single source of truth for the 16 block types the editor can render. */
+export const BLOCK_TYPES = [
+  'CPU',
+  'GPU',
+  'DSP',
+  'SRAM',
+  'Cache',
+  'DAC',
+  'ADC',
+  'PLL',
+  'IO',
+  'USB',
+  'EmotionEngine',
+  'DreamSynth',
+  'QuantumMemory',
+  'ConsciousnessProcessor',
+  'RealityDistortionUnit',
+  'TimeCore',
+] as const
+export type BlockType = (typeof BLOCK_TYPES)[number]
+
+/** The subset of BLOCK_TYPES rendered with fantasy (non-real-silicon) styling. */
+export const FANTASY_BLOCK_TYPES = [
+  'EmotionEngine',
+  'DreamSynth',
+  'QuantumMemory',
+  'ConsciousnessProcessor',
+  'RealityDistortionUnit',
+  'TimeCore',
+] as const
+export type FantasyBlockType = (typeof FANTASY_BLOCK_TYPES)[number]
+
+const BLOCK_TYPE_SET: ReadonlySet<string> = new Set(BLOCK_TYPES)
+export function isBlockType(value: unknown): value is BlockType {
+  return typeof value === 'string' && BLOCK_TYPE_SET.has(value)
+}
 
 export type Die = {
   shape: DieShape

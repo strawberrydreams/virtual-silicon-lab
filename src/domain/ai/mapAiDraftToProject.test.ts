@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CURRENT_SCHEMA_VERSION } from '../project'
+import { clampFractionalBlock } from './blockClamp'
 import { mapAiDraftToProject } from './mapAiDraftToProject'
 import type { AiChipDraft } from './aiChipDraft'
 
@@ -65,6 +66,15 @@ describe('mapAiDraftToProject', () => {
     const project = mapAiDraftToProject({ dieShape: 'rect', theme: 'military', blocks: [] })
     expect(project.theme).toBe('military')
     expect(project.finish).toBe('matte')
+  })
+
+  it('clamps a fractional block to the same pixel rect as clampFractionalBlock', () => {
+    const draftBlock = { type: 'CPU', x: 0.2, y: 0.3, w: 0.5, h: 0.4 }
+    const draft: AiChipDraft = { dieShape: 'rect', blocks: [draftBlock] }
+    const project = mapAiDraftToProject(draft)
+    const expected = clampFractionalBlock(project.die, draftBlock)
+    const { x, y, w, h } = project.blocks[0]
+    expect({ x, y, w, h }).toEqual(expected)
   })
 
   it('falls back to the default theme for a missing or invalid theme', () => {

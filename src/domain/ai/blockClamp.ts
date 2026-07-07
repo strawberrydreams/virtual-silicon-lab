@@ -1,28 +1,7 @@
-import type { BlockType } from '../project'
+import { BLOCK_TYPES } from '../project'
 
-/**
- * The 16 real + fantasy block types the editor can render. This intentionally mirrors the inline
- * set in mapAiDraftToProject so M3 remains scoped to suggestion application; consolidating both
- * valid-output paths is deferred to a focused cleanup.
- */
-export const KNOWN_BLOCK_TYPES: ReadonlySet<string> = new Set<BlockType>([
-  'CPU',
-  'GPU',
-  'DSP',
-  'SRAM',
-  'Cache',
-  'DAC',
-  'ADC',
-  'PLL',
-  'IO',
-  'USB',
-  'EmotionEngine',
-  'DreamSynth',
-  'QuantumMemory',
-  'ConsciousnessProcessor',
-  'RealityDistortionUnit',
-  'TimeCore',
-])
+/** The 16 real + fantasy block types the editor can render, derived from the canonical list. */
+export const KNOWN_BLOCK_TYPES: ReadonlySet<string> = new Set<string>(BLOCK_TYPES)
 
 const MIN_SIZE = 24
 
