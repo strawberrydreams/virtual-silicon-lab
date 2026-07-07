@@ -1,5 +1,6 @@
 import {
   CURRENT_SCHEMA_VERSION,
+  isBlockType,
   isStyleTheme,
   type Block,
   type Die,
@@ -80,8 +81,10 @@ function normalizePersistedDie(value: unknown): Die {
     !isDieShape(candidate.shape) ||
     typeof candidate.width !== 'number' ||
     !Number.isFinite(candidate.width) ||
+    candidate.width <= 0 ||
     typeof candidate.height !== 'number' ||
     !Number.isFinite(candidate.height) ||
+    candidate.height <= 0 ||
     typeof candidate.background !== 'string'
   ) {
     throw new Error('Corrupt project record')
@@ -106,6 +109,19 @@ function normalizePersistedBlocks(value: unknown): Block[] {
   return value.map((block) => {
     if (typeof block !== 'object' || block === null) throw new Error('Corrupt project record')
     const candidate = block as Block & Record<string, unknown>
+    if (
+      !isBlockType(candidate.type) ||
+      typeof candidate.x !== 'number' ||
+      !Number.isFinite(candidate.x) ||
+      typeof candidate.y !== 'number' ||
+      !Number.isFinite(candidate.y) ||
+      typeof candidate.w !== 'number' ||
+      !Number.isFinite(candidate.w) ||
+      typeof candidate.h !== 'number' ||
+      !Number.isFinite(candidate.h)
+    ) {
+      throw new Error('Corrupt project record')
+    }
     if (!isChipFinish(candidate.finish)) {
       const normalized = { ...candidate }
       delete normalized.finish
