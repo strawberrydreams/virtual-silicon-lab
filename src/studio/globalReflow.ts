@@ -1,4 +1,6 @@
 import type { Block, Die } from '../domain/project'
+import { outlineToPolygon, resolveDieOutline } from '../domain/die/dieOutline'
+import { clampBlockToPolygon } from '../domain/die/polygonClamp'
 
 const GRID = 16
 const PADDING = 16
@@ -59,7 +61,18 @@ export function reflowBlocksGlobally({ blocks, die, targetBlockId, target }: Ref
 
   const placedBlocks = zones.flatMap((zone) => packOrderedBlocks(buckets.get(zone.id) ?? [], zone))
   const byId = new Map(placedBlocks.map((block) => [block.id, block]))
-  return blocks.map((block) => byId.get(block.id) ?? block)
+  const packed = blocks.map((block) => byId.get(block.id) ?? block)
+
+  // packRegion approximates non-rect dies with an inscribed square, which pokes
+  // outside concave outlines (l-shape/plus/freeform, etc). Re-clamp every block to
+  // the true die polygon so reflow output can never escape the outline; this is a
+  // no-op for shapes packRegion already handles exactly (rect/square/circle/hexagon).
+  const outline = resolveDieOutline(die)
+  const polygon = outlineToPolygon(outline)
+  return packed.map((block) => {
+    const clamped = clampBlockToPolygon(block, polygon, outline.centroid)
+    return { ...block, x: clamped.x, y: clamped.y, w: clamped.w, h: clamped.h }
+  })
 }
 
 function packOrderedBlocks(ordered: OrderedBlock[], region: PackRegion): Block[] {

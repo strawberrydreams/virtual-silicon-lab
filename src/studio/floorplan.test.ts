@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CURRENT_SCHEMA_VERSION, type Project } from '../domain/project'
+import { outlineToPolygon, resolveDieOutline } from '../domain/die/dieOutline'
+import { pointInPolygon } from '../domain/die/polygonClamp'
 import { buildFillerCells, usableDieRegion } from './floorplan'
 
 function makeProject(overrides: Partial<Project> = {}): Project {
@@ -167,5 +169,78 @@ describe('buildFillerCells', () => {
       }),
     )
     expect(dense.length).toBeGreaterThan(sparse.length)
+  })
+
+  it('drops filler cells that escape an l-shape die outline', () => {
+    const project = makeProject({
+      die: { shape: 'l-shape', width: 480, height: 320, background: '#000' },
+      studio: {
+        ...makeProject().studio,
+        tileSettings: { detailDensity: 1, routeIntensity: 0.5, contactStyle: 'balanced' },
+      },
+    })
+    const polygon = outlineToPolygon(resolveDieOutline(project.die))
+    const cells = buildFillerCells(project)
+    expect(cells.length).toBeGreaterThan(0)
+
+    for (const cell of cells) {
+      const corners = [
+        { x: cell.x, y: cell.y },
+        { x: cell.x + cell.w, y: cell.y },
+        { x: cell.x, y: cell.y + cell.h },
+        { x: cell.x + cell.w, y: cell.y + cell.h },
+      ]
+      for (const corner of corners) {
+        expect(pointInPolygon(corner, polygon)).toBe(true)
+      }
+    }
+  })
+
+  it('drops filler cells that escape a concave freeform die outline', () => {
+    // Freeform vertices carve out the bottom-right quadrant, mirroring an l-shape notch.
+    const project = makeProject({
+      die: {
+        shape: 'freeform',
+        width: 480,
+        height: 320,
+        background: '#000',
+        freeform: {
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 1, y: 0.5 },
+            { x: 0.5, y: 0.5 },
+            { x: 0.5, y: 1 },
+            { x: 0, y: 1 },
+          ],
+        },
+      },
+      studio: {
+        ...makeProject().studio,
+        tileSettings: { detailDensity: 1, routeIntensity: 0.5, contactStyle: 'balanced' },
+      },
+    })
+    const polygon = outlineToPolygon(resolveDieOutline(project.die))
+    const cells = buildFillerCells(project)
+    expect(cells.length).toBeGreaterThan(0)
+
+    for (const cell of cells) {
+      const corners = [
+        { x: cell.x, y: cell.y },
+        { x: cell.x + cell.w, y: cell.y },
+        { x: cell.x, y: cell.y + cell.h },
+        { x: cell.x + cell.w, y: cell.y + cell.h },
+      ]
+      for (const corner of corners) {
+        expect(pointInPolygon(corner, polygon)).toBe(true)
+      }
+    }
+  })
+
+  it('leaves filler cell count unchanged for a rect die (no-op)', () => {
+    const cells = buildFillerCells(makeProject())
+    // All cells in the rect/square usable region are already inside the die
+    // outline, so the polygon rejection pass must not drop any of them.
+    expect(cells.length).toBe(49)
   })
 })

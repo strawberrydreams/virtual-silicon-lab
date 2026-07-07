@@ -1,4 +1,6 @@
 import type { Block, Die, Project } from '../domain/project'
+import { outlineToPolygon, resolveDieOutline, type Point } from '../domain/die/dieOutline'
+import { pointInPolygon } from '../domain/die/polygonClamp'
 
 const PADDING = 16
 const HEXAGON_INCIRCLE_RATIO = Math.sqrt(3) / 2
@@ -106,10 +108,16 @@ export function buildFillerCells(project: Project): FillerCell[] {
 
   const step = size + GAP
   const bounds = project.blocks.map(blockBounds)
+  // usableDieRegion approximates non-rect dies with an inscribed square, which
+  // pokes outside concave outlines (l-shape/plus/freeform, etc). Reject any
+  // candidate cell that isn't fully inside the true die polygon; this is a
+  // no-op for shapes the region already fits exactly (rect/square/circle/hexagon).
+  const polygon = outlineToPolygon(resolveDieOutline(project.die))
   const cells: FillerCell[] = []
   for (let y = region.y; y + size <= region.y + region.height + 0.001; y += step) {
     for (let x = region.x; x + size <= region.x + region.width + 0.001; x += step) {
       if (overlapsBlock(x, y, size, bounds)) continue
+      if (!cellInsidePolygon(x, y, size, polygon)) continue
       const seed = (Math.round(x) * 73856093) ^ (Math.round(y) * 19349663)
       cells.push({
         id: `filler-${Math.round(x)}-${Math.round(y)}`,
@@ -123,4 +131,13 @@ export function buildFillerCells(project: Project): FillerCell[] {
     }
   }
   return cells
+}
+
+function cellInsidePolygon(x: number, y: number, size: number, polygon: Point[]): boolean {
+  return (
+    pointInPolygon({ x, y }, polygon) &&
+    pointInPolygon({ x: x + size, y }, polygon) &&
+    pointInPolygon({ x, y: y + size }, polygon) &&
+    pointInPolygon({ x: x + size, y: y + size }, polygon)
+  )
 }
