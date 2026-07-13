@@ -6,6 +6,14 @@ import { pointInPolygon } from './polygonClamp'
 // this only runs once per die-outline resolution, not per frame.
 const INTERIOR_GRID_RESOLUTION = 24
 const DEGENERATE_AREA_EPSILON = 1e-9
+// A signed-area centroid can land exactly on an edge or reflex vertex of a
+// concave polygon, where pointInPolygon still reports "inside" (pointOnSegment
+// matches the boundary). Such a point has ~zero clearance, so taking the fast
+// path and returning it as the shrink anchor would re-collapse a clamped block
+// to ~0x0 — the very CP1-2 failure this module exists to prevent. Require the
+// fast-path centroid to be strictly interior; anything on/near the boundary
+// falls through to the max-clearance grid search below.
+const CENTROID_CLEARANCE_EPSILON = 1e-9
 
 function boundingBox(polygon: Point[]) {
   let minX = Infinity
@@ -76,7 +84,13 @@ function clearance(point: Point, polygon: Point[]): number {
  */
 export function polygonInteriorPoint(polygon: Point[]): Point {
   const areaCentroid = signedAreaCentroid(polygon)
-  if (areaCentroid && pointInPolygon(areaCentroid, polygon)) return areaCentroid
+  if (
+    areaCentroid &&
+    pointInPolygon(areaCentroid, polygon) &&
+    clearance(areaCentroid, polygon) > CENTROID_CLEARANCE_EPSILON
+  ) {
+    return areaCentroid
+  }
 
   const { minX, maxX, minY, maxY } = boundingBox(polygon)
   let best: Point | null = null
