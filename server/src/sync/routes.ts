@@ -5,6 +5,7 @@ import type { AppDeps } from '../app'
 import { getSessionUserWithStatus, type AccountUser } from '../accounts/service'
 import {
   deleteSyncedProject,
+  canCreateSyncedProject,
   listSyncedProjectsSince,
   pushSyncedProject,
   type SyncedProjectRecord,
@@ -24,7 +25,13 @@ function serializeRecord(record: SyncedProjectRecord) {
   }
 }
 
-export function syncRoutes({ db, sessionSecret, now = Date.now }: AppDeps) {
+export function syncRoutes({
+  db,
+  sessionSecret,
+  now = Date.now,
+  syncMaxBytes = 5 * 1024 * 1024,
+  syncMaxProjects = 200,
+}: AppDeps) {
   const routes = new Hono()
 
   function fail(c: Context, status: ErrorStatus, code: string, message: string) {
@@ -57,8 +64,11 @@ export function syncRoutes({ db, sessionSecret, now = Date.now }: AppDeps) {
     if (user instanceof Response) return user
     const projectId = c.req.param('id')
     const body = await c.req.json().catch(() => null)
-    const validated = validateSyncPush(body, projectId)
+    const validated = validateSyncPush(body, projectId, syncMaxBytes)
     if (!validated.ok) return fail(c, 400, 'INVALID_INPUT', validated.message)
+    if (!canCreateSyncedProject(db, user.id, projectId, syncMaxProjects)) {
+      return fail(c, 400, 'PROJECT_LIMIT_REACHED', 'Synced project limit reached.')
+    }
     const record = pushSyncedProject(
       db,
       user.id,

@@ -1,30 +1,22 @@
-import type { BlockType } from '../project'
+import { BLOCK_TYPES } from '../project'
 
-/**
- * The 16 real + fantasy block types the editor can render. This intentionally mirrors the inline
- * set in mapAiDraftToProject so M3 remains scoped to suggestion application; consolidating both
- * valid-output paths is deferred to a focused cleanup.
- */
-export const KNOWN_BLOCK_TYPES: ReadonlySet<string> = new Set<BlockType>([
-  'CPU',
-  'GPU',
-  'DSP',
-  'SRAM',
-  'Cache',
-  'DAC',
-  'ADC',
-  'PLL',
-  'IO',
-  'USB',
-  'EmotionEngine',
-  'DreamSynth',
-  'QuantumMemory',
-  'ConsciousnessProcessor',
-  'RealityDistortionUnit',
-  'TimeCore',
-])
+/** The 16 real + fantasy block types the editor can render, derived from the canonical list. */
+export const KNOWN_BLOCK_TYPES: ReadonlySet<string> = new Set<string>(BLOCK_TYPES)
 
 const MIN_SIZE = 24
+export const MAX_BLOCK_LABEL = 80
+
+/**
+ * Caps an AI-produced label/name to a bounded length so adversarial AI copy can't inflate the
+ * project payload. Treats anything that isn't a non-empty string as absent.
+ */
+export function capBlockLabel(
+  value: string | undefined,
+  max: number = MAX_BLOCK_LABEL,
+): string | undefined {
+  if (typeof value !== 'string' || value === '') return undefined
+  return value.slice(0, max)
+}
 
 function clamp(value: number, lo: number, hi: number): number {
   if (!Number.isFinite(value)) return lo

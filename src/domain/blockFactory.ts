@@ -1,13 +1,6 @@
-import type { Block, BlockType, Project } from './project'
+import { FANTASY_BLOCK_TYPES, type Block, type BlockType, type Project } from './project'
 
-const FANTASY_TYPES = new Set<BlockType>([
-  'EmotionEngine',
-  'DreamSynth',
-  'QuantumMemory',
-  'ConsciousnessProcessor',
-  'RealityDistortionUnit',
-  'TimeCore',
-])
+const FANTASY_TYPES: ReadonlySet<string> = new Set(FANTASY_BLOCK_TYPES)
 
 export function nextZIndex(blocks: Block[]): number {
   return blocks.reduce((max, block) => Math.max(max, block.zIndex + 1), 0)

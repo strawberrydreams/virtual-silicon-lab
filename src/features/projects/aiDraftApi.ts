@@ -23,7 +23,7 @@ export const liveAiDraftApi: AiDraftApi = {
   async generateDraft(prompt) {
     let res: Response
     try {
-      res = await fetch('/api/ai/generate-draft', {
+      res = await apiFetch('/api/ai/generate-draft', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ prompt }),
@@ -37,3 +37,4 @@ export const liveAiDraftApi: AiDraftApi = {
     return body.project
   },
 }
+import { apiFetch } from '../../lib/apiUrl'

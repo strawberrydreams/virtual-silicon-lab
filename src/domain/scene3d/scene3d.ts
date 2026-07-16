@@ -528,12 +528,10 @@ function resolveCamera(
 function resolveLights(settings: Scene3DLightingSettings | undefined): readonly ResolvedLight[] {
   if (settings === undefined) return BASELINE_LIGHTS
   const lighting = normalizeLightingSettings(settings)!
-  return LIGHTING_RIGS[lighting.preset].map((light) => {
-    if (light.kind === 'hemisphere') {
-      return { ...light, intensity: light.intensity * lighting.intensity }
-    }
-    return { ...light, intensity: light.intensity * lighting.intensity }
-  })
+  return LIGHTING_RIGS[lighting.preset].map((light) => ({
+    ...light,
+    intensity: light.intensity * lighting.intensity,
+  }))
 }
 
 function resolveEnvironment(

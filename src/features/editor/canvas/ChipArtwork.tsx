@@ -1550,6 +1550,7 @@ function BlockImageOverlay({ block }: { block: Block }) {
     if (!block.imageDataUrl) return
     let cancelled = false
     const nextImage = new window.Image()
+    nextImage.crossOrigin = 'anonymous'
     const handleLoad = () => {
       if (!cancelled) setLoadedImage({ src: block.imageDataUrl!, image: nextImage })
     }

@@ -5,6 +5,7 @@ import type { ProjectRepository } from '../../storage/projectRepository'
 import type { SyncApi, SyncedProjectDto } from './syncApi'
 import { ServerUnreachableError } from './syncApi'
 import { createSyncingRepository, type SyncAuthGate } from './syncingRepository'
+import { createMemorySyncTombstoneStore } from './syncTombstoneStore'
 
 function memoryRepo(seed: Project[] = []): ProjectRepository {
   const byId = new Map(seed.map((p) => [p.id, p]))
@@ -55,6 +56,34 @@ describe('createSyncingRepository', () => {
 
     expect(await local.get('p1')).toBeUndefined()
     expect(api.remove).toHaveBeenCalledWith('p1')
+  })
+
+  it('keeps a local tombstone when an authenticated remove cannot reach the server', async () => {
+    const project = createProject('Chip', 'p1', 100)
+    const local = memoryRepo([project])
+    const tombstones = createMemorySyncTombstoneStore()
+    const api = fakeApi({
+      remove: vi.fn(async () => {
+        throw new ServerUnreachableError()
+      }),
+    })
+    const repo = createSyncingRepository(local, api, { authenticated: true }, tombstones, () => 200)
+
+    await repo.remove('p1')
+
+    expect(await local.get('p1')).toBeUndefined()
+    expect(await tombstones.list()).toEqual([{ id: 'p1', updatedAt: 200, deleted: true }])
+  })
+
+  it('clears the local tombstone after the server accepts a remove', async () => {
+    const project = createProject('Chip', 'p1', 100)
+    const local = memoryRepo([project])
+    const tombstones = createMemorySyncTombstoneStore()
+    const repo = createSyncingRepository(local, fakeApi(), { authenticated: true }, tombstones)
+
+    await repo.remove('p1')
+
+    expect(await tombstones.list()).toEqual([])
   })
 
   it('does not call the server when anonymous', async () => {

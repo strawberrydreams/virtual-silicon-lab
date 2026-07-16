@@ -1,6 +1,7 @@
 import type { Die, DieCorner } from '../project'
 import { resolveDieShapeParams } from './dieShapeParams'
 import { resolveFreeformVertices } from './freeformVertices'
+import { polygonInteriorPoint } from './polygonInterior'
 
 export type Point = { x: number; y: number }
 
@@ -303,13 +304,10 @@ export function resolveDieOutline(die: Die): DieOutline {
         x: vertex.x * die.width,
         y: vertex.y * die.height,
       }))
-      const centroid = points.reduce(
-        (accumulator, point) => ({
-          x: accumulator.x + point.x / points.length,
-          y: accumulator.y + point.y / points.length,
-        }),
-        { x: 0, y: 0 },
-      )
+      // CP1-2: use a guaranteed-interior anchor rather than a naive vertex
+      // average, which can land on/near a reflex vertex (or outside the
+      // polygon entirely) for concave freeform outlines.
+      const centroid = polygonInteriorPoint(points)
       return polygonOutline(points, centroid)
     }
   }

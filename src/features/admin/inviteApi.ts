@@ -34,12 +34,12 @@ function jsonInit(method: string, body: unknown): RequestInit {
 
 export const liveInviteApi: InviteApi = {
   async list() {
-    const res = await ok(await fetch('/api/admin/invite-codes', { method: 'GET' }))
+    const res = await ok(await apiFetch('/api/admin/invite-codes', { method: 'GET' }))
     return ((await res.json()) as { inviteCodes: InviteCode[] }).inviteCodes
   },
   async create(input) {
     const res = await ok(
-      await fetch(
+      await apiFetch(
         '/api/admin/invite-codes',
         jsonInit('POST', {
           maxUses: input.maxUses,
@@ -51,6 +51,9 @@ export const liveInviteApi: InviteApi = {
     return ((await res.json()) as { inviteCode: InviteCode }).inviteCode
   },
   async revoke(code) {
-    await ok(await fetch(`/api/admin/invite-codes/${encodeURIComponent(code)}`, { method: 'DELETE' }))
+    await ok(
+      await apiFetch(`/api/admin/invite-codes/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+    )
   },
 }
+import { apiFetch } from '../../lib/apiUrl'

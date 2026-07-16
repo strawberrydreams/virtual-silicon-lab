@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { Project } from '../../domain/project'
+import { migrateProject } from '../../domain/projectMigration'
 import { isChip3DShowcaseAvailable } from '../../three/chip3dAvailability'
 import { Chip3DShowcase } from '../../three/Chip3DShowcase'
 import { useAuthStore } from '../../stores/authStoreContext'
@@ -64,9 +65,10 @@ export function GalleryDetailPage({
         if (nextChip === null) {
           setChip('missing')
         } else {
-          setChip(nextChip)
+          const migratedChip = { ...nextChip, project: migrateProject(nextChip.project) }
+          setChip(migratedChip)
           setLikeState({ likeCount: nextChip.likeCount, likedByMe: nextChip.likedByMe })
-          onProjectLoaded?.(nextChip.project)
+          onProjectLoaded?.(migratedChip.project)
         }
       })
       .catch((error) => {
@@ -127,6 +129,8 @@ export function GalleryDetailPage({
   )
   const view3DRequested = searchParams.get('view') === '3d'
   useEffect(() => {
+    // URL-driven modal opening synchronizes router state with local dialog state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (view3DRequested && showcaseAvailable) setShow3D(true)
   }, [showcaseAvailable, view3DRequested])
 

@@ -1,4 +1,5 @@
 import type { Project } from '../../domain/project'
+import { apiFetch } from '../../lib/apiUrl'
 
 export type SyncedProjectDto = {
   projectId: string
@@ -37,7 +38,7 @@ const GATEWAY_ERROR_STATUSES = new Set([502, 503, 504])
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(path, init)
+    res = await apiFetch(path, init)
   } catch {
     throw new ServerUnreachableError()
   }

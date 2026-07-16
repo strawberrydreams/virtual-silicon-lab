@@ -10,7 +10,7 @@ import type { AppDeps } from '../app'
 import { getSessionUser } from '../accounts/service'
 import { isAdminEmail } from '../moderation/adminAuth'
 import { createFakeProvider } from './fakeProvider'
-import { countRecentGenerations, logPrompt } from './quota'
+import { countRecentGenerations, tryLogPromptWithinQuota } from './quota'
 import { summarizeAiUsage } from './usage'
 
 const SESSION_COOKIE = 'vsl_session'
@@ -48,6 +48,15 @@ export function aiRoutes({
     return { user }
   }
 
+  function consumeQuota(
+    c: Context,
+    entry: { userId: string; kind: string; prompt: string },
+  ): Response | null {
+    return tryLogPromptWithinQuota(db, entry, aiDailyQuota, now)
+      ? null
+      : fail(c, 429, 'QUOTA_EXCEEDED', 'Daily AI generation limit reached.')
+  }
+
   routes.post('/ai/generate-draft', async (c) => {
     const guard = await requireUserWithinQuota(c)
     if ('response' in guard) return guard.response
@@ -61,7 +70,8 @@ export function aiRoutes({
     }
 
     // Log before calling out so failed/abused attempts still count against the quota.
-    logPrompt(db, { userId: user.id, kind: 'generate-draft', prompt }, now)
+    const quotaResponse = consumeQuota(c, { userId: user.id, kind: 'generate-draft', prompt })
+    if (quotaResponse !== null) return quotaResponse
 
     let draft
     try {
@@ -98,7 +108,12 @@ export function aiRoutes({
     }
 
     // Log before calling out so failed/abused attempts still count against the shared quota.
-    logPrompt(db, { userId: user.id, kind: 'generate-copy', prompt: JSON.stringify(context) }, now)
+    const quotaResponse = consumeQuota(c, {
+      userId: user.id,
+      kind: 'generate-copy',
+      prompt: JSON.stringify(context),
+    })
+    if (quotaResponse !== null) return quotaResponse
 
     let draft
     try {
@@ -135,7 +150,12 @@ export function aiRoutes({
     }
 
     // Log before calling out so failed attempts still count against the shared quota.
-    logPrompt(db, { userId: user.id, kind: 'suggest-layout', prompt: JSON.stringify(context) }, now)
+    const quotaResponse = consumeQuota(c, {
+      userId: user.id,
+      kind: 'suggest-layout',
+      prompt: JSON.stringify(context),
+    })
+    if (quotaResponse !== null) return quotaResponse
 
     let result
     try {
@@ -151,9 +171,10 @@ export function aiRoutes({
     if ('response' in guard) return guard.response
     const user = guard.user
 
-    const body = (await c.req.json().catch(() => null)) as
-      | { context?: unknown; count?: unknown }
-      | null
+    const body = (await c.req.json().catch(() => null)) as {
+      context?: unknown
+      count?: unknown
+    } | null
     const raw = body?.context
     if (typeof raw !== 'object' || raw === null) {
       return fail(c, 400, 'INVALID_CONTEXT', 'Chip context is required.')
@@ -161,14 +182,17 @@ export function aiRoutes({
     const source = raw as Record<string, unknown>
     const context: AiVariationContext = {
       name: typeof source.name === 'string' ? source.name : undefined,
-      theme: (typeof source.theme === 'string' ? source.theme : 'neon') as AiVariationContext['theme'],
+      theme: (typeof source.theme === 'string'
+        ? source.theme
+        : 'neon') as AiVariationContext['theme'],
       dieShape: (typeof source.dieShape === 'string'
         ? source.dieShape
         : 'rect') as AiVariationContext['dieShape'],
       blocks: Array.isArray(source.blocks)
         ? source.blocks
-            .filter((block): block is Record<string, unknown> =>
-              typeof block === 'object' && block !== null,
+            .filter(
+              (block): block is Record<string, unknown> =>
+                typeof block === 'object' && block !== null,
             )
             .map((block) => ({
               type: typeof block.type === 'string' ? block.type : '',
@@ -190,15 +214,12 @@ export function aiRoutes({
     const count = Math.max(2, Math.min(4, requested))
 
     // Log before calling out so failed/abused attempts still count against the shared quota.
-    logPrompt(
-      db,
-      {
-        userId: user.id,
-        kind: 'generate-variations',
-        prompt: JSON.stringify({ context, count }),
-      },
-      now,
-    )
+    const quotaResponse = consumeQuota(c, {
+      userId: user.id,
+      kind: 'generate-variations',
+      prompt: JSON.stringify({ context, count }),
+    })
+    if (quotaResponse !== null) return quotaResponse
 
     let result
     try {
@@ -206,9 +227,7 @@ export function aiRoutes({
     } catch {
       return fail(c, 503, 'AI_UNAVAILABLE', 'AI provider is unavailable.')
     }
-    const variations = result.variations
-      .slice(0, count)
-      .map((draft) => mapAiDraftToProject(draft))
+    const variations = result.variations.slice(0, count).map((draft) => mapAiDraftToProject(draft))
     return c.json({ variations })
   })
 
@@ -220,9 +239,8 @@ export function aiRoutes({
       return fail(c, 403, 'FORBIDDEN', 'Admin access required.')
     }
     const rawHours = Number(c.req.query('windowHours'))
-    const hours = Number.isFinite(rawHours) && rawHours > 0
-      ? Math.min(720, Math.floor(rawHours))
-      : 24
+    const hours =
+      Number.isFinite(rawHours) && rawHours > 0 ? Math.min(720, Math.floor(rawHours)) : 24
     const until = now()
     const since = until - hours * 60 * 60 * 1000
     return c.json(summarizeAiUsage(db, { since, until }))

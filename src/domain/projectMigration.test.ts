@@ -657,6 +657,174 @@ describe('migrateProject', () => {
     expect(migrated.die.freeform).toBeUndefined()
   })
 
+  it('rejects a die with zero width', () => {
+    const base = validProject('zero-width-die')
+    expect(() =>
+      migrateProject({
+        ...base,
+        die: { ...base.die, width: 0 },
+      }),
+    ).toThrow('Corrupt project record')
+  })
+
+  it('rejects a die with negative width', () => {
+    const base = validProject('negative-width-die')
+    expect(() =>
+      migrateProject({
+        ...base,
+        die: { ...base.die, width: -960 },
+      }),
+    ).toThrow('Corrupt project record')
+  })
+
+  it('rejects a die with zero height', () => {
+    const base = validProject('zero-height-die')
+    expect(() =>
+      migrateProject({
+        ...base,
+        die: { ...base.die, height: 0 },
+      }),
+    ).toThrow('Corrupt project record')
+  })
+
+  it('rejects a die with negative height', () => {
+    const base = validProject('negative-height-die')
+    expect(() =>
+      migrateProject({
+        ...base,
+        die: { ...base.die, height: -640 },
+      }),
+    ).toThrow('Corrupt project record')
+  })
+
+  it('rejects a block with a non-finite x coordinate', () => {
+    const base = validProject('bad-block-x')
+    expect(() =>
+      migrateProject({
+        ...base,
+        blocks: [
+          {
+            id: 'cpu-1',
+            type: 'CPU',
+            category: 'real',
+            x: Number.NaN,
+            y: 16,
+            w: 120,
+            h: 80,
+            rotation: 0,
+            zIndex: 0,
+          },
+        ],
+      }),
+    ).toThrow('Corrupt project record')
+  })
+
+  it('rejects a block with a string x coordinate', () => {
+    const base = validProject('bad-block-x-string')
+    expect(() =>
+      migrateProject({
+        ...base,
+        blocks: [
+          {
+            id: 'cpu-1',
+            type: 'CPU',
+            category: 'real',
+            x: '16',
+            y: 16,
+            w: 120,
+            h: 80,
+            rotation: 0,
+            zIndex: 0,
+          },
+        ],
+      }),
+    ).toThrow('Corrupt project record')
+  })
+
+  it('rejects a block with a non-finite width', () => {
+    const base = validProject('bad-block-w')
+    expect(() =>
+      migrateProject({
+        ...base,
+        blocks: [
+          {
+            id: 'cpu-1',
+            type: 'CPU',
+            category: 'real',
+            x: 16,
+            y: 16,
+            w: Number.POSITIVE_INFINITY,
+            h: 80,
+            rotation: 0,
+            zIndex: 0,
+          },
+        ],
+      }),
+    ).toThrow('Corrupt project record')
+  })
+
+  it('rejects a block with an unknown type', () => {
+    const base = validProject('bad-block-type')
+    expect(() =>
+      migrateProject({
+        ...base,
+        blocks: [
+          {
+            id: 'cpu-1',
+            type: 'Bogus',
+            category: 'real',
+            x: 16,
+            y: 16,
+            w: 120,
+            h: 80,
+            rotation: 0,
+            zIndex: 0,
+          },
+        ],
+      }),
+    ).toThrow('Corrupt project record')
+  })
+
+  it('still migrates a current-schema project with a valid finite block', () => {
+    const base = validProject('valid-block')
+    const migrated = migrateProject({
+      ...base,
+      blocks: [
+        {
+          id: 'cpu-1',
+          type: 'CPU',
+          category: 'real',
+          x: 16,
+          y: 16,
+          w: 120,
+          h: 80,
+          rotation: 0,
+          zIndex: 0,
+        },
+      ],
+    })
+
+    expect(migrated.blocks[0]).toMatchObject({
+      id: 'cpu-1',
+      type: 'CPU',
+      x: 16,
+      y: 16,
+      w: 120,
+      h: 80,
+    })
+  })
+
+  it('migrateProjects keeps good records and skips one with a corrupt die dimension', () => {
+    const corruptDieProject = validProject('corrupt-die')
+    const result = migrateProjects([
+      validProject('good-1'),
+      { ...corruptDieProject, die: { ...corruptDieProject.die, width: 0 } },
+      validProject('good-2'),
+    ])
+
+    expect(result.map((project) => project.id)).toEqual(['good-1', 'good-2'])
+  })
+
   it('migrateProjects keeps valid records and skips unreadable ones', () => {
     const result = migrateProjects([
       validProject('good-1'),

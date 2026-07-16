@@ -69,6 +69,12 @@ export function resolveDieShapeParams(shape: DieShape, value: unknown): DieShape
     case 'square':
     case 'circle':
     case 'hexagon':
+    case 'freeform':
       return undefined
+    default: {
+      // Exhaustiveness guard: a future DieShape member breaks this at compile time.
+      const exhaustive: never = shape
+      return exhaustive
+    }
   }
 }

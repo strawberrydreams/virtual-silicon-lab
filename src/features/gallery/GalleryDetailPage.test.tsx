@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProject } from '../../domain/projectFactory'
+import { migrateProject } from '../../domain/projectMigration'
 import type { AuthApi } from '../account/authApi'
 import { AuthStoreProvider } from '../../stores/authStoreContext'
 import type { ChipLineage, GalleryApi, GalleryChipDetail } from './galleryApi'
@@ -177,12 +178,14 @@ describe('GalleryDetailPage', () => {
         },
       },
     }
-    renderDetail(fakeApi({ get: vi.fn().mockResolvedValue({ ...detail, project: authoredProject }) }))
+    renderDetail(
+      fakeApi({ get: vi.fn().mockResolvedValue({ ...detail, project: authoredProject }) }),
+    )
 
     await userEvent.click(await screen.findByRole('button', { name: 'View in 3D' }))
 
     expect(await screen.findByTestId('mock-viewer-scene3d')).toHaveTextContent(
-      JSON.stringify(authoredProject.scene3d),
+      JSON.stringify(migrateProject(authoredProject).scene3d),
     )
   })
 

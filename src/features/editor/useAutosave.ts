@@ -14,9 +14,12 @@ export function useAutosave(
     const unsubscribe = store.subscribe((state, previous) => {
       if (state.project !== previous.project) debouncer.schedule()
     })
+    const flush = () => debouncer.flush()
+    window.addEventListener('pagehide', flush)
     return () => {
       debouncer.flush()
       unsubscribe()
+      window.removeEventListener('pagehide', flush)
     }
   }, [store, persist, delayMs])
 }

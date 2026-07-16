@@ -50,20 +50,28 @@ export function ProjectDashboard({
   const [aiPrompt, setAiPrompt] = useState('')
   const [aiStatus, setAiStatus] = useState<'idle' | 'loading'>('idle')
   const [aiError, setAiError] = useState<string | null>(null)
+  const [operationError, setOperationError] = useState<string | null>(null)
+
+  async function start(operation: () => Promise<Project>) {
+    setOperationError(null)
+    try {
+      const project = await operation()
+      navigate(`/editor/${project.id}`)
+    } catch {
+      setOperationError('Project could not be saved. Check browser storage and try again.')
+    }
+  }
 
   async function startProject() {
-    const project = await createProject('Untitled Dream Chip')
-    navigate(`/editor/${project.id}`)
+    await start(() => createProject('Untitled Dream Chip'))
   }
 
   async function startRandomProject() {
-    const project = await createRandomProject()
-    navigate(`/editor/${project.id}`)
+    await start(createRandomProject)
   }
 
   async function startRemix(id: PresetId) {
-    const project = await remixPreset(id)
-    navigate(`/editor/${project.id}`)
+    await start(() => remixPreset(id))
   }
 
   async function startAiChip() {
@@ -140,6 +148,11 @@ export function ProjectDashboard({
             {aiError !== null ? (
               <p className="v2-ai-error" role="alert">
                 {aiError}
+              </p>
+            ) : null}
+            {operationError !== null ? (
+              <p className="v2-ai-error" role="alert">
+                {operationError}
               </p>
             ) : null}
           </div>

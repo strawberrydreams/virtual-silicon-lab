@@ -89,4 +89,30 @@ describe('project repositories', () => {
     expect(await repository.get('project-3')).toEqual(fresh) // sticky fallback, not stale primary
     expect(primaryGetCalls).toBe(0) // primary not consulted again this session
   })
+
+  it('recovers a newer fallback copy into a restored primary on the next session', async () => {
+    const stale = createProject('Stale', 'p1', 100)
+    const recovered = createProject('Recovered', 'p1', 200)
+    const primary = createLocalStorageProjectRepository('test-recovery-primary')
+    const fallback = createLocalStorageProjectRepository('test-recovery-fallback')
+    await primary.save(stale)
+    await fallback.save(recovered)
+    const repository = createResilientProjectRepository(primary, fallback)
+
+    expect(await repository.get('p1')).toEqual(recovered)
+    expect(await primary.get('p1')).toEqual(recovered)
+  })
+
+  it('preserves unreadable sibling records when saving a valid localStorage project', async () => {
+    const key = 'test-preserve-unreadable'
+    localStorage.setItem(key, JSON.stringify([{ schemaVersion: 999, id: 'future-project' }]))
+    const repository = createLocalStorageProjectRepository(key)
+
+    await repository.save(createProject('Valid', 'valid-project', 100))
+
+    expect(JSON.parse(localStorage.getItem(key) ?? '[]')).toEqual([
+      { schemaVersion: 999, id: 'future-project' },
+      expect.objectContaining({ id: 'valid-project' }),
+    ])
+  })
 })

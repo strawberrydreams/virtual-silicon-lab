@@ -16,6 +16,10 @@ import { applyResolvedLights, createShowcaseEnvironment } from './chip3dStage'
 
 const UP = new THREE.Vector3(0, 1, 0)
 
+export function yieldToBrowser(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()))
+}
+
 export async function recordTurntableMp4(
   model: Chip3DModel,
   opts: { spec?: CaptureSpec; onProgress?: (fraction: number) => void } = {},
@@ -91,6 +95,7 @@ export async function recordTurntableMp4(
       encoder.addFrame(videoFrame, index % fps === 0)
       videoFrame.close()
       opts.onProgress?.((index + 1) / count)
+      if ((index + 1) % 4 === 0 && index + 1 < count) await yieldToBrowser()
     }
     return await encoder.finish()
   } finally {

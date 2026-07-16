@@ -21,7 +21,7 @@
     "dev:server": "npm run dev --workspace server",
     "start:server": "npm run start --workspace server",
     "typecheck:server": "npm run typecheck --workspace server",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/write-netlify-redirects.mjs",
     "verify:deploy": "npm run build && npm run typecheck:server && npm test",
     "test:watch": "vitest",
     "preview": "vite preview"

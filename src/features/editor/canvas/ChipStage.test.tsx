@@ -271,4 +271,51 @@ describe('ChipStage canvas chrome', () => {
     await user.keyboard('{Delete}')
     expect(onDeleteFreeformVertex).toHaveBeenCalledWith(0)
   })
+
+  it('does not delete a selected freeform vertex while typing in an input', async () => {
+    const onDeleteFreeformVertex = vi.fn()
+    render(
+      <>
+        <input aria-label="Inspector text" />
+        <ChipStage
+          project={freeformProject()}
+          selectedBlockId={null}
+          selectedStudioItem={null}
+          onSelectBlock={vi.fn()}
+          onSelectStudioItem={vi.fn()}
+          onTransformBlock={vi.fn()}
+          onTransformSticker={vi.fn()}
+          onTransformSpray={vi.fn()}
+          onDeleteFreeformVertex={onDeleteFreeformVertex}
+        />
+      </>,
+    )
+    const handle = document.querySelector('[data-name="freeform-vertex-handle"]')!
+    await userEvent.click(handle)
+    await userEvent.click(screen.getByLabelText('Inspector text'))
+    await userEvent.keyboard('{Backspace}')
+
+    expect(onDeleteFreeformVertex).not.toHaveBeenCalled()
+  })
+
+  it('clears freeform vertex selection when a block becomes selected', async () => {
+    const onDeleteFreeformVertex = vi.fn()
+    const props = {
+      project: freeformProject(),
+      selectedStudioItem: null,
+      onSelectBlock: vi.fn(),
+      onSelectStudioItem: vi.fn(),
+      onTransformBlock: vi.fn(),
+      onTransformSticker: vi.fn(),
+      onTransformSpray: vi.fn(),
+      onDeleteFreeformVertex,
+    }
+    const view = render(<ChipStage {...props} selectedBlockId={null} />)
+    await userEvent.click(document.querySelector('[data-name="freeform-vertex-handle"]')!)
+
+    view.rerender(<ChipStage {...props} selectedBlockId="cpu" />)
+    await userEvent.keyboard('{Delete}')
+
+    expect(onDeleteFreeformVertex).not.toHaveBeenCalled()
+  })
 })

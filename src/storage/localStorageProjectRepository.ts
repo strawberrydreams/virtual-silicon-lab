@@ -5,7 +5,7 @@ import type { ProjectRepository } from './projectRepository'
 export function createLocalStorageProjectRepository(
   storageKey = 'virtual-silicon-lab-projects',
 ): ProjectRepository {
-  function readAll(): Project[] {
+  function readRawArray(): unknown[] {
     const raw = localStorage.getItem(storageKey)
     if (raw === null) return []
     let parsed: unknown
@@ -17,10 +17,14 @@ export function createLocalStorageProjectRepository(
       console.warn('[storage] discarding unreadable localStorage projects blob', error)
       return []
     }
-    return Array.isArray(parsed) ? migrateProjects(parsed) : []
+    return Array.isArray(parsed) ? parsed : []
   }
 
-  function writeAll(projects: Project[]) {
+  function readAll(): Project[] {
+    return migrateProjects(readRawArray())
+  }
+
+  function writeAll(projects: unknown[]) {
     try {
       localStorage.setItem(storageKey, JSON.stringify(projects))
     } catch (error) {
@@ -39,10 +43,23 @@ export function createLocalStorageProjectRepository(
       return readAll().find((project) => project.id === id)
     },
     async save(project) {
-      writeAll([...readAll().filter((candidate) => candidate.id !== project.id), project])
+      const records = readRawArray().filter(
+        (candidate) =>
+          typeof candidate !== 'object' ||
+          candidate === null ||
+          (candidate as { id?: unknown }).id !== project.id,
+      )
+      writeAll([...records, project])
     },
     async remove(id) {
-      writeAll(readAll().filter((project) => project.id !== id))
+      writeAll(
+        readRawArray().filter(
+          (candidate) =>
+            typeof candidate !== 'object' ||
+            candidate === null ||
+            (candidate as { id?: unknown }).id !== id,
+        ),
+      )
     },
   }
 }

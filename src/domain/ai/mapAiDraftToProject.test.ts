@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CURRENT_SCHEMA_VERSION } from '../project'
+import { clampFractionalBlock, MAX_BLOCK_LABEL } from './blockClamp'
 import { mapAiDraftToProject } from './mapAiDraftToProject'
 import type { AiChipDraft } from './aiChipDraft'
 
@@ -67,6 +68,15 @@ describe('mapAiDraftToProject', () => {
     expect(project.finish).toBe('matte')
   })
 
+  it('clamps a fractional block to the same pixel rect as clampFractionalBlock', () => {
+    const draftBlock = { type: 'CPU', x: 0.2, y: 0.3, w: 0.5, h: 0.4 }
+    const draft: AiChipDraft = { dieShape: 'rect', blocks: [draftBlock] }
+    const project = mapAiDraftToProject(draft)
+    const expected = clampFractionalBlock(project.die, draftBlock)
+    const { x, y, w, h } = project.blocks[0]
+    expect({ x, y, w, h }).toEqual(expected)
+  })
+
   it('falls back to the default theme for a missing or invalid theme', () => {
     const noTheme = mapAiDraftToProject({ dieShape: 'rect', blocks: [] })
     expect(noTheme.theme).toBe('neon')
@@ -76,5 +86,23 @@ describe('mapAiDraftToProject', () => {
       blocks: [],
     })
     expect(bad.theme).toBe('neon')
+  })
+
+  it('caps a chip name longer than 80 characters to 80', () => {
+    const longName = 'y'.repeat(100)
+    const project = mapAiDraftToProject({ name: longName, dieShape: 'rect', blocks: [] })
+    expect(project.name).toHaveLength(MAX_BLOCK_LABEL)
+    expect(project.name).toBe(longName.slice(0, MAX_BLOCK_LABEL))
+  })
+
+  it('caps a block label longer than 80 characters to 80', () => {
+    const longLabel = 'z'.repeat(100)
+    const draft: AiChipDraft = {
+      dieShape: 'rect',
+      blocks: [{ type: 'CPU', label: longLabel, x: 0.1, y: 0.1, w: 0.2, h: 0.2 }],
+    }
+    const project = mapAiDraftToProject(draft)
+    expect(project.blocks[0].label).toHaveLength(MAX_BLOCK_LABEL)
+    expect(project.blocks[0].label).toBe(longLabel.slice(0, MAX_BLOCK_LABEL))
   })
 })

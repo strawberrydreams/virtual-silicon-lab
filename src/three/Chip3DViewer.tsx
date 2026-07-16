@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
@@ -8,6 +8,7 @@ import {
   cameraSettingsFromPose,
   resolveScene3D,
   type Scene3DCameraSettings,
+  type Scene3DSettings,
 } from '../domain/scene3d/scene3d'
 import { glowPulseAt, turntableAzimuthAt } from '../visual/chip3d/chip3dAnimation'
 import type { Chip3DModel } from '../visual/chip3d/chip3dModel'
@@ -28,20 +29,31 @@ export default function Chip3DViewer({
   const hostRef = useRef<HTMLDivElement>(null)
   const saveCurrentViewRef = useRef<() => void>(() => undefined)
   const [playing, setPlaying] = useState(false)
+  const settingsRef = useRef(model.scene3d)
+  const structuralModel = useMemo<Chip3DModel>(
+    () => ({
+      pieces: model.pieces,
+      center: model.center,
+      extent: model.extent,
+      environment: model.environment,
+      scene3d: undefined,
+    }),
+    [model.center, model.environment, model.extent, model.pieces],
+  )
 
   useEffect(() => {
     // A model change rebuilds the scene and cancels its animation in cleanup.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPlaying(false)
-  }, [model])
+  }, [structuralModel])
 
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
 
-    const resolved = resolveScene3D(model.scene3d, {
-      extent: model.extent,
-      environment: model.environment,
+    let resolved = resolveScene3D(settingsRef.current, {
+      extent: structuralModel.extent,
+      environment: structuralModel.environment,
     })
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
@@ -54,10 +66,10 @@ export default function Chip3DViewer({
 
     const scene = new THREE.Scene()
 
-    const environment = createShowcaseEnvironment(renderer, resolved.environment)
+    let environment = createShowcaseEnvironment(renderer, resolved.environment)
     scene.environment = environment.texture
 
-    const chip = buildChip3DScene(model)
+    const chip = buildChip3DScene(structuralModel)
     scene.add(chip)
 
     const pulsers: { material: THREE.MeshStandardMaterial; base: number }[] = []
@@ -110,7 +122,9 @@ export default function Chip3DViewer({
       }
       camera.position.copy(target).add(frameOffset)
       camera.lookAt(target)
-      const pulse = resolved.animation.glow.enabled ? glowPulseAt(elapsed, resolved.animation.glow) : 1
+      const pulse = resolved.animation.glow.enabled
+        ? glowPulseAt(elapsed, resolved.animation.glow)
+        : 1
       for (const pulser of pulsers) {
         pulser.material.emissiveIntensity = pulser.base * pulse
       }
@@ -144,13 +158,68 @@ export default function Chip3DViewer({
             target: [controls.target.x, controls.target.y, controls.target.z],
             fov: camera.fov,
           },
-          { extent: model.extent },
+          { extent: structuralModel.extent },
         ),
       )
     }
     const onSetPlay = (event: Event) => {
       if ((event as CustomEvent<boolean>).detail) play()
       else pause()
+    }
+    let cameraKey = JSON.stringify(settingsRef.current?.camera)
+    let lightingKey = JSON.stringify(settingsRef.current?.lighting)
+    let environmentColorsKey = JSON.stringify({
+      topColor: resolved.environment.topColor,
+      bottomColor: resolved.environment.bottomColor,
+    })
+    const onUpdateSettings = (event: Event) => {
+      const settings = (event as CustomEvent<Scene3DSettings | undefined>).detail
+      const next = resolveScene3D(settings, {
+        extent: structuralModel.extent,
+        environment: structuralModel.environment,
+      })
+      const nextLightingKey = JSON.stringify(settings?.lighting)
+      if (nextLightingKey !== lightingKey) {
+        for (const child of [...scene.children]) {
+          if (child instanceof THREE.Light) scene.remove(child)
+        }
+        applyResolvedLights(scene, next.lights)
+        lightingKey = nextLightingKey
+      }
+      const nextEnvironmentColorsKey = JSON.stringify({
+        topColor: next.environment.topColor,
+        bottomColor: next.environment.bottomColor,
+      })
+      if (nextEnvironmentColorsKey !== environmentColorsKey) {
+        const previousEnvironment = environment
+        environment = createShowcaseEnvironment(renderer, next.environment)
+        scene.environment = environment.texture
+        previousEnvironment.dispose()
+        environmentColorsKey = nextEnvironmentColorsKey
+      }
+      renderer.toneMappingExposure = next.environment.exposure
+      bloom.threshold = next.environment.bloom.threshold
+      bloom.strength = next.environment.bloom.strength
+      bloom.radius = next.environment.bloom.radius
+
+      const nextCameraKey = JSON.stringify(settings?.camera)
+      if (nextCameraKey !== cameraKey) {
+        const nextCamera = next.camera
+        initialPosition.set(nextCamera.position[0], nextCamera.position[1], nextCamera.position[2])
+        camera.position.copy(initialPosition)
+        target.set(nextCamera.target[0], nextCamera.target[1], nextCamera.target[2])
+        controls.target.copy(target)
+        camera.fov = nextCamera.fov
+        camera.near = nextCamera.near
+        camera.far = nextCamera.far
+        camera.updateProjectionMatrix()
+        controls.minDistance = nextCamera.minDistance
+        controls.maxDistance = nextCamera.maxDistance
+        controls.update()
+        cameraKey = nextCameraKey
+      }
+      resolved = next
+      if (!raf) render()
     }
 
     const resize = () => {
@@ -180,6 +249,7 @@ export default function Chip3DViewer({
     controls.addEventListener('change', render)
     host.addEventListener('chip3d:reset-view', resetView)
     host.addEventListener('chip3d:set-play', onSetPlay)
+    host.addEventListener('chip3d:update-settings', onUpdateSettings)
     resize()
 
     return () => {
@@ -188,6 +258,7 @@ export default function Chip3DViewer({
       controls.removeEventListener('change', render)
       host.removeEventListener('chip3d:reset-view', resetView)
       host.removeEventListener('chip3d:set-play', onSetPlay)
+      host.removeEventListener('chip3d:update-settings', onUpdateSettings)
       saveCurrentViewRef.current = () => undefined
       controls.dispose()
       disposeChip3DScene(chip)
@@ -197,7 +268,16 @@ export default function Chip3DViewer({
       renderer.forceContextLoss()
       renderer.domElement.remove()
     }
-  }, [model, onSaveCamera])
+  }, [structuralModel, onSaveCamera])
+
+  useEffect(() => {
+    settingsRef.current = model.scene3d
+    hostRef.current?.dispatchEvent(
+      new CustomEvent<Scene3DSettings | undefined>('chip3d:update-settings', {
+        detail: model.scene3d,
+      }),
+    )
+  }, [model.scene3d])
 
   const resetView = () => {
     hostRef.current?.dispatchEvent(new Event('chip3d:reset-view'))

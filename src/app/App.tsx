@@ -23,6 +23,7 @@ import { SyncEngine } from '../features/sync/syncEngine'
 import { liveSyncApi } from '../features/sync/syncApi'
 import { createSyncStatusStore, type SyncStatusStore } from '../features/sync/syncStatusStore'
 import { createSyncingRepository, type SyncAuthGate } from '../features/sync/syncingRepository'
+import { createLocalStorageSyncTombstoneStore } from '../features/sync/syncTombstoneStore'
 import { PRESET_CATALOG } from '../presets/presetCatalog'
 import { AuthStoreProvider, useAuthStore } from '../stores/authStoreContext'
 import {
@@ -75,8 +76,20 @@ function EditorRoute() {
   const store = useProjectStore()
   const [, setPageTheme] = usePageTheme()
   const [project, setProject] = useState<Project | 'loading' | 'missing'>('loading')
+  const [saveError, setSaveError] = useState<string | null>(null)
   const autoThemedProjectId = useRef<string | null>(null)
   const isMobile = useIsMobile()
+  const saveProject = store.save
+  const persistProject = useCallback(
+    (nextProject: Project) => {
+      void saveProject(nextProject)
+        .then(() => setSaveError(null))
+        .catch(() =>
+          setSaveError('Project could not be saved. Check browser storage and try again.'),
+        )
+    },
+    [saveProject],
+  )
 
   // Reset to the loading state when the route's project id changes, derived during
   // render so the effect only owns the async load. `store` is the reactive store
@@ -134,20 +147,22 @@ function EditorRoute() {
 
   if (isMobile)
     return (
-      <MobileEditor
-        key={project.id}
-        project={project}
-        persist={(nextProject) => void store.save(nextProject)}
-      />
+      <>
+        <MobileEditor key={project.id} project={project} persist={persistProject} />
+        {saveError !== null ? <p role="alert">{saveError}</p> : null}
+      </>
     )
 
   return (
-    <EditorPage
-      key={project.id}
-      project={project}
-      persist={(nextProject) => void store.save(nextProject)}
-      onSaveVariation={store.createFromAiDraft}
-    />
+    <>
+      <EditorPage
+        key={project.id}
+        project={project}
+        persist={persistProject}
+        onSaveVariation={store.createFromAiDraft}
+      />
+      {saveError !== null ? <p role="alert">{saveError}</p> : null}
+    </>
   )
 }
 
@@ -191,7 +206,10 @@ export function App() {
   const pageTheme = resolvePageTheme(themeName)
   const [local] = useState(() => createDefaultRepository())
   const [gate] = useState<SyncAuthGate>(() => ({ authenticated: false }))
-  const [syncingRepository] = useState(() => createSyncingRepository(local, liveSyncApi, gate))
+  const [tombstones] = useState(() => createLocalStorageSyncTombstoneStore())
+  const [syncingRepository] = useState(() =>
+    createSyncingRepository(local, liveSyncApi, gate, tombstones),
+  )
   const [syncStatusStore] = useState(() => createSyncStatusStore())
 
   return (
@@ -203,7 +221,13 @@ export function App() {
     >
       <ProjectStoreProvider repository={syncingRepository}>
         <AuthStoreProvider>
-          <SyncEngine local={local} api={liveSyncApi} gate={gate} statusStore={syncStatusStore} />
+          <SyncEngine
+            local={local}
+            api={liveSyncApi}
+            gate={gate}
+            statusStore={syncStatusStore}
+            tombstones={tombstones}
+          />
           <SiteHeader
             themeName={themeName}
             onThemeChange={setTheme}

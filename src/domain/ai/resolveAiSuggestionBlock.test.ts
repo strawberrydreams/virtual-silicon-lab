@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createProject } from '../projectFactory'
+import { MAX_BLOCK_LABEL } from './blockClamp'
 import type { AiLayoutSuggestion } from './aiLayoutSuggestion'
 import { resolveAiSuggestionBlock } from './resolveAiSuggestionBlock'
 
@@ -53,5 +54,25 @@ describe('resolveAiSuggestionBlock', () => {
       'b1',
     )!
     expect(block).toMatchObject({ x: 0, y: 0, w: 24, h: 24 })
+  })
+
+  it('caps a label longer than 80 characters to 80', () => {
+    const longLabel = 'x'.repeat(100)
+    const block = resolveAiSuggestionBlock(
+      project,
+      { type: 'Cache', label: longLabel, x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+      'b1',
+    )!
+    expect(block.label).toHaveLength(MAX_BLOCK_LABEL)
+    expect(block.label).toBe(longLabel.slice(0, MAX_BLOCK_LABEL))
+  })
+
+  it('leaves an undefined label undefined', () => {
+    const block = resolveAiSuggestionBlock(
+      project,
+      { type: 'Cache', x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+      'b1',
+    )!
+    expect(block.label).toBeUndefined()
   })
 })

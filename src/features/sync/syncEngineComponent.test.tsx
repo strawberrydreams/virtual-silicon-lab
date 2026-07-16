@@ -77,6 +77,37 @@ describe('SyncEngine', () => {
 })
 
 describe('SyncEngine status', () => {
+  it('does not start a second pass while the first pass is still running', async () => {
+    authState.status = 'authenticated'
+    let finishPull: (() => void) | undefined
+    const api: SyncApi = {
+      pull: vi.fn(
+        () =>
+          new Promise<SyncedProjectDto[]>((resolve) => {
+            finishPull = () => resolve([])
+          }),
+      ),
+      push: vi.fn(),
+      remove: vi.fn(),
+    }
+
+    render(
+      <ProjectStoreProvider repository={memoryRepo()}>
+        <SyncEngine
+          local={memoryRepo()}
+          api={api}
+          gate={{ authenticated: false }}
+          statusStore={createSyncStatusStore()}
+        />
+      </ProjectStoreProvider>,
+    )
+
+    await waitFor(() => expect(api.pull).toHaveBeenCalledTimes(1))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(api.pull).toHaveBeenCalledTimes(1)
+    finishPull?.()
+  })
+
   it('reports synced after a successful pass', async () => {
     authState.status = 'authenticated'
     const local = memoryRepo()

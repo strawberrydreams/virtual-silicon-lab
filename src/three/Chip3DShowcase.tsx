@@ -86,12 +86,29 @@ export function Chip3DShowcase({
   onResetAnimation?: () => void
 }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
+      if (event.key !== 'Tab') return
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      )
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('keydown', onKeyDown)
     closeButtonRef.current?.focus()
@@ -101,7 +118,16 @@ export function Chip3DShowcase({
     }
   }, [onClose])
 
-  const model = useMemo(() => buildChip3DShowcaseModel(project), [project])
+  const structuralModel = useMemo(
+    () => buildChip3DShowcaseModel({ ...project, scene3d: undefined }),
+    // Scene settings are applied in-place by Chip3DViewer and must not rebuild geometry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [project.blocks, project.die, project.finish, project.studio, project.theme],
+  )
+  const model = useMemo(
+    () => ({ ...structuralModel, scene3d: project.scene3d }),
+    [structuralModel, project.scene3d],
+  )
   const shapeSupported = isChip3DShapeSupported(project.die.shape)
   const interactive =
     shapeSupported &&
@@ -114,7 +140,8 @@ export function Chip3DShowcase({
   const animation = project.scene3d?.animation ?? SCENE_3D_DEFAULT_ANIMATION
   const showLightingControls =
     authoringMode === 'desktop' && (onSetLighting !== undefined || onResetLighting !== undefined)
-  const showMobileLightingPresets = authoringMode === 'mobile-presets' && onSetLighting !== undefined
+  const showMobileLightingPresets =
+    authoringMode === 'mobile-presets' && onSetLighting !== undefined
   const showEnvironmentControls =
     authoringMode === 'desktop' &&
     (onSetEnvironment !== undefined || onResetEnvironment !== undefined)
@@ -155,6 +182,7 @@ export function Chip3DShowcase({
 
   return (
     <section
+      ref={dialogRef}
       aria-label={`${project.name} 3D showcase`}
       aria-modal="true"
       className={showcaseClassName}
@@ -270,7 +298,9 @@ export function Chip3DShowcase({
                 max={SCENE_3D_ENVIRONMENT_RANGES.exposure.max}
                 step="0.05"
                 value={environment.exposure}
-                onChange={(event) => setEnvironment({ exposure: Number(event.currentTarget.value) })}
+                onChange={(event) =>
+                  setEnvironment({ exposure: Number(event.currentTarget.value) })
+                }
               />
             </label>
             <label className="chip-3d-environment__range">
@@ -282,7 +312,9 @@ export function Chip3DShowcase({
                 step="0.05"
                 value={environment.bloom.strength}
                 onChange={(event) =>
-                  setEnvironment({ bloom: { ...environment.bloom, strength: Number(event.currentTarget.value) } })
+                  setEnvironment({
+                    bloom: { ...environment.bloom, strength: Number(event.currentTarget.value) },
+                  })
                 }
               />
             </label>
@@ -297,7 +329,9 @@ export function Chip3DShowcase({
               <input
                 type="checkbox"
                 checked={animation.turntable.enabled}
-                onChange={(event) => setAnimation({ turntable: { enabled: event.currentTarget.checked } })}
+                onChange={(event) =>
+                  setAnimation({ turntable: { enabled: event.currentTarget.checked } })
+                }
               />
               <span>Turntable</span>
             </label>
@@ -318,7 +352,9 @@ export function Chip3DShowcase({
               <input
                 type="checkbox"
                 checked={animation.glow.enabled}
-                onChange={(event) => setAnimation({ glow: { enabled: event.currentTarget.checked } })}
+                onChange={(event) =>
+                  setAnimation({ glow: { enabled: event.currentTarget.checked } })
+                }
               />
               <span>Glow</span>
             </label>
@@ -330,7 +366,9 @@ export function Chip3DShowcase({
                 max={SCENE_3D_ANIMATION_RANGES.glowPeriodSeconds.max}
                 step="0.5"
                 value={animation.glow.periodSeconds}
-                onChange={(event) => setAnimation({ glow: { periodSeconds: Number(event.currentTarget.value) } })}
+                onChange={(event) =>
+                  setAnimation({ glow: { periodSeconds: Number(event.currentTarget.value) } })
+                }
               />
             </label>
             <label className="chip-3d-animation__range">
@@ -341,7 +379,9 @@ export function Chip3DShowcase({
                 max={SCENE_3D_ANIMATION_RANGES.glowMin.max}
                 step="0.05"
                 value={animation.glow.min}
-                onChange={(event) => setAnimation({ glow: { min: Number(event.currentTarget.value) } })}
+                onChange={(event) =>
+                  setAnimation({ glow: { min: Number(event.currentTarget.value) } })
+                }
               />
             </label>
             <label className="chip-3d-animation__range">
@@ -352,7 +392,9 @@ export function Chip3DShowcase({
                 max={SCENE_3D_ANIMATION_RANGES.glowMax.max}
                 step="0.05"
                 value={animation.glow.max}
-                onChange={(event) => setAnimation({ glow: { max: Number(event.currentTarget.value) } })}
+                onChange={(event) =>
+                  setAnimation({ glow: { max: Number(event.currentTarget.value) } })
+                }
               />
             </label>
             <button type="button" onClick={onResetAnimation}>

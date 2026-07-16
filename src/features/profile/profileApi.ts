@@ -45,14 +45,15 @@ function jsonInit(method: string, body: unknown): RequestInit {
 
 export const liveProfileApi: ProfileApi = {
   async get(handle) {
-    const res = await fetch(`/api/profiles/${encodeURIComponent(handle)}`)
+    const res = await apiFetch(`/api/profiles/${encodeURIComponent(handle)}`)
     if (res.status === 404) return null
     if (!res.ok) throw await toApiError(res)
     return ((await res.json()) as { profile: PublicProfile }).profile
   },
   async setHandle(handle) {
-    const res = await fetch('/api/me/handle', jsonInit('PATCH', { handle }))
+    const res = await apiFetch('/api/me/handle', jsonInit('PATCH', { handle }))
     if (!res.ok) throw await toApiError(res)
     return ((await res.json()) as { user: AuthUser }).user
   },
 }
+import { apiFetch } from '../../lib/apiUrl'
