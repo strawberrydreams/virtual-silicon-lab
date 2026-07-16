@@ -25,3 +25,16 @@ export function logPrompt(
     'INSERT INTO ai_prompt_log (id, user_id, kind, prompt, created_at) VALUES (?,?,?,?,?)',
   ).run(randomUUID(), entry.userId, entry.kind, entry.prompt, now())
 }
+
+export function tryLogPromptWithinQuota(
+  db: Database.Database,
+  entry: { userId: string; kind: string; prompt: string },
+  limit: number,
+  now: () => number,
+): boolean {
+  return db.transaction(() => {
+    if (countRecentGenerations(db, entry.userId, now) >= limit) return false
+    logPrompt(db, entry, now)
+    return true
+  })()
+}

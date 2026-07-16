@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type Konva from 'konva'
 import type { Project } from '../../domain/project'
 import { resolveHeroSetForProject } from '../../visual/heroSetCatalog'
@@ -16,6 +16,8 @@ export function ExportPanel({ project }: { project: Project }) {
   const posterStageRef = useRef<Konva.Stage>(null)
   const defaultPosterFormat = resolveHeroSetForProject(project)?.posterFormat ?? 'press-hero'
   const [posterFormat, setPosterFormat] = useState<PosterFormat>(defaultPosterFormat)
+  const [error, setError] = useState<string | null>(null)
+  const [captureRequest, setCaptureRequest] = useState<'die' | 'poster' | 'share' | null>(null)
   const baseName = project.name || 'chip'
   // Reset the manual poster-format choice to the new default when the project (or
   // its resolved hero default) changes, derived during render rather than in an effect.
@@ -26,32 +28,50 @@ export function ExportPanel({ project }: { project: Project }) {
     setPosterFormat(defaultPosterFormat)
   }
 
-  function downloadDie() {
-    const url = dieStageRef.current?.toDataURL({ pixelRatio: DIE_EXPORT_PIXEL_RATIO })
-    if (url) downloadDataUrl(url, `${baseName}-die.png`)
-  }
+  const sharePoster = useCallback(
+    async (url: string) => {
+      try {
+        const file = dataUrlToFile(url, `${baseName}-${posterFormat}.png`)
+        await shareFileOrDownload(file, {
+          canShare: navigator.canShare?.bind(navigator),
+          share: navigator.share?.bind(navigator),
+          download: downloadFile,
+        })
+      } catch (error) {
+        // Never leave a failed share as an unhandled rejection; fall back to a plain download.
+        console.error('[export] poster share failed; downloading instead', error)
+        downloadDataUrl(url, `${baseName}-poster.png`)
+      }
+    },
+    [baseName, posterFormat],
+  )
 
-  function downloadPoster() {
-    const url = posterStageRef.current?.toDataURL({ pixelRatio: POSTER_EXPORT.pixelRatio })
-    if (url) downloadDataUrl(url, `${baseName}-${posterFormat}.png`)
-  }
-
-  async function sharePoster() {
-    const url = posterStageRef.current?.toDataURL({ pixelRatio: POSTER_EXPORT.pixelRatio })
-    if (!url) return
-    try {
-      const file = dataUrlToFile(url, `${baseName}-${posterFormat}.png`)
-      await shareFileOrDownload(file, {
-        canShare: navigator.canShare?.bind(navigator),
-        share: navigator.share?.bind(navigator),
-        download: downloadFile,
-      })
-    } catch (error) {
-      // Never leave a failed share as an unhandled rejection; fall back to a plain download.
-      console.error('[export] poster share failed; downloading instead', error)
-      downloadDataUrl(url, `${baseName}-poster.png`)
-    }
-  }
+  useEffect(() => {
+    if (captureRequest === null) return
+    const frame = requestAnimationFrame(() => {
+      void (async () => {
+        setError(null)
+        try {
+          if (captureRequest === 'die') {
+            const url = dieStageRef.current?.toDataURL({ pixelRatio: DIE_EXPORT_PIXEL_RATIO })
+            if (url) downloadDataUrl(url, `${baseName}-die.png`)
+          } else {
+            const url = posterStageRef.current?.toDataURL({ pixelRatio: POSTER_EXPORT.pixelRatio })
+            if (url && captureRequest === 'poster') {
+              downloadDataUrl(url, `${baseName}-${posterFormat}.png`)
+            } else if (url) {
+              await sharePoster(url)
+            }
+          }
+        } catch {
+          setError('The image could not be exported. Remove the custom tile image and try again.')
+        } finally {
+          setCaptureRequest(null)
+        }
+      })()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [baseName, captureRequest, posterFormat, sharePoster])
 
   return (
     <div className="flex flex-col gap-2">
@@ -69,23 +89,32 @@ export function ExportPanel({ project }: { project: Project }) {
           </button>
         ))}
       </div>
-      <button type="button" className={buttonClass} onClick={downloadDie}>
+      <button type="button" className={buttonClass} onClick={() => setCaptureRequest('die')}>
         Download Die PNG
       </button>
-      <button type="button" className={buttonClass} onClick={downloadPoster}>
+      <button type="button" className={buttonClass} onClick={() => setCaptureRequest('poster')}>
         Download Poster PNG
       </button>
-      <button type="button" className={buttonClass} onClick={sharePoster}>
+      <button type="button" className={buttonClass} onClick={() => setCaptureRequest('share')}>
         Share Poster
       </button>
+      {error !== null ? (
+        <p className="text-[11px] text-amber-400" role="alert">
+          {error}
+        </p>
+      ) : null}
 
-      <div
-        className="pointer-events-none absolute left-[-10000px] top-[-10000px]"
-        aria-hidden="true"
-      >
-        <DieExportStage ref={dieStageRef} project={project} />
-        <PosterExportStage ref={posterStageRef} project={project} format={posterFormat} />
-      </div>
+      {captureRequest !== null ? (
+        <div
+          className="pointer-events-none absolute left-[-10000px] top-[-10000px]"
+          aria-hidden="true"
+        >
+          {captureRequest === 'die' ? <DieExportStage ref={dieStageRef} project={project} /> : null}
+          {captureRequest !== 'die' ? (
+            <PosterExportStage ref={posterStageRef} project={project} format={posterFormat} />
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

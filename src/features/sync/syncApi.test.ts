@@ -27,7 +27,7 @@ describe('liveSyncApi.pull', () => {
     const result = await liveSyncApi.pull(150)
 
     expect(result).toEqual([dto])
-    expect(fetchMock).toHaveBeenCalledWith('/api/sync/projects?since=150', undefined)
+    expect(fetchMock).toHaveBeenCalledWith('/api/sync/projects?since=150')
   })
 
   it('normalizes a negative, fractional, or non-finite since to a non-negative integer', async () => {

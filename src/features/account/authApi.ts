@@ -52,7 +52,7 @@ const GATEWAY_ERROR_STATUSES = new Set([502, 503, 504])
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(path, init)
+    res = await apiFetch(path, init)
   } catch {
     // Local-first: an absent share server is a normal state, surfaced as one error type.
     throw new ServerUnreachableError()
@@ -137,3 +137,4 @@ export const liveAuthApi: AuthApi = {
     return expectUser(await request('/api/me/handle', jsonInit('PATCH', { handle })))
   },
 }
+import { apiFetch } from '../../lib/apiUrl'

@@ -1,5 +1,8 @@
 import type Database from 'better-sqlite3'
 import { Hono } from 'hono'
+import { getConnInfo } from '@hono/node-server/conninfo'
+import { bodyLimit } from 'hono/body-limit'
+import { cors } from 'hono/cors'
 import { CURRENT_SCHEMA_VERSION } from '@domain/project'
 import { accountRoutes } from './accounts/routes'
 import { aiRoutes } from './ai/routes'
@@ -38,6 +41,11 @@ export type AppDeps = {
   galleryLockdown?: boolean
   aiProvider?: AiProvider
   aiDailyQuota?: number
+  syncMaxBytes?: number
+  syncMaxProjects?: number
+  requestMaxBytes?: number
+  trustProxy?: boolean
+  allowedOrigin?: string
 }
 
 // Single source of truth for turning validated runtime config into app deps. The server
@@ -46,7 +54,11 @@ export type AppDeps = {
 // collaborators (db, image store, email provider) are passed separately.
 export function buildAppDeps(
   config: RuntimeConfig,
-  runtime: { db: Database.Database; imageStore?: PublishedImageStore; emailProvider?: EmailProvider },
+  runtime: {
+    db: Database.Database
+    imageStore?: PublishedImageStore
+    emailProvider?: EmailProvider
+  },
 ): AppDeps {
   const aiConfig = resolveAiConfig()
   const aiProvider =
@@ -68,6 +80,11 @@ export function buildAppDeps(
     galleryLockdown: config.galleryLockdown,
     aiProvider,
     aiDailyQuota: aiConfig.dailyQuota,
+    syncMaxBytes: config.syncMaxBytes,
+    syncMaxProjects: config.syncMaxProjects,
+    requestMaxBytes: config.requestMaxBytes,
+    trustProxy: config.trustProxy,
+    allowedOrigin: config.allowedOrigin,
   }
 }
 
@@ -83,14 +100,61 @@ export function createApp(deps: AppDeps) {
       ? undefined
       : createRateLimiter(deps.rateLimit, deps.now ?? Date.now)
 
+  app.use('*', async (c, next) => {
+    await next()
+    c.header('X-Content-Type-Options', 'nosniff')
+    c.header('X-Frame-Options', 'DENY')
+    c.header('Referrer-Policy', 'no-referrer')
+    c.header(
+      'Content-Security-Policy',
+      "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+    )
+    if (deps.secureCookies === true) {
+      c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    }
+  })
+
+  if (deps.allowedOrigin !== undefined) {
+    app.use(
+      '/api/*',
+      cors({
+        origin: deps.allowedOrigin,
+        credentials: true,
+        allowHeaders: ['Content-Type'],
+        allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      }),
+    )
+  }
+
+  app.use(
+    '/api/*',
+    bodyLimit({
+      maxSize: deps.requestMaxBytes ?? 20 * 1024 * 1024,
+      onError: (c) =>
+        c.json(
+          { error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.' } },
+          413,
+        ),
+    }),
+  )
+
   if (rateLimiter !== undefined) {
     app.use('/api/*', async (c, next) => {
-      if (!['POST', 'PATCH', 'DELETE'].includes(c.req.method)) {
+      if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method)) {
         await next()
         return
       }
       const forwardedFor = c.req.header('x-forwarded-for')?.split(',')[0]?.trim()
-      const ip = forwardedFor || c.req.header('cf-connecting-ip') || 'unknown'
+      let directAddress = 'unknown'
+      try {
+        directAddress = getConnInfo(c).remote.address ?? 'unknown'
+      } catch {
+        // app.request() and non-Node adapters may not expose connection info.
+      }
+      const ip =
+        deps.trustProxy === true
+          ? forwardedFor || c.req.header('cf-connecting-ip') || directAddress
+          : directAddress
       const path = new URL(c.req.url).pathname
       const override = deps.rateLimit?.overrides?.[`${c.req.method}:${path}`]
       const decision = rateLimiter.check(`${ip}:${c.req.method}:${path}`, override)

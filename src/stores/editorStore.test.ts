@@ -221,12 +221,39 @@ describe('editor store commands', () => {
     expect(byId.gpu).toBe(0)
   })
 
+  it('can reorder blocks that arrived with tied z-indexes', () => {
+    const project = seededProject()
+    project.blocks = project.blocks.map((block) => ({ ...block, zIndex: 0 }))
+    const store = createEditorStore(project)
+    store.getState().select('cpu')
+
+    store.getState().bringForward()
+
+    const byId = Object.fromEntries(
+      store.getState().project.blocks.map((block) => [block.id, block.zIndex]),
+    )
+    expect(byId.cpu).toBe(1)
+    expect(byId.gpu).toBe(0)
+  })
+
   it('does not create history when reorder has no adjacent block', () => {
     const store = createEditorStore(seededProject())
     store.getState().select('gpu') // gpu already on top (z=1)
     store.getState().bringForward()
 
     expect(store.getState().past).toHaveLength(0)
+  })
+
+  it('coalesces consecutive 3D slider updates and spec typing into one undo step each', () => {
+    const store = createEditorStore(seededProject())
+    store.getState().setScene3DLighting({ preset: 'studio', intensity: 0.8 })
+    store.getState().setScene3DLighting({ preset: 'studio', intensity: 1.2 })
+    expect(store.getState().past).toHaveLength(1)
+
+    const spec = store.getState().project.spec
+    store.getState().setSpec({ ...spec, brand: 'A' })
+    store.getState().setSpec({ ...spec, brand: 'AB' })
+    expect(store.getState().past).toHaveLength(2)
   })
 
   it('squares the die and re-clamps blocks when shape changes', () => {

@@ -76,28 +76,37 @@ describe('validatePublishInput', () => {
     })
   })
 
+  it('rejects a PNG-labeled payload without the PNG signature', () => {
+    expect(
+      validatePublishInput({ ...validPayload(), dieImageDataUrl: 'data:image/png;base64,AAAA' }),
+    ).toEqual({
+      ok: false,
+      message: 'dieImageDataUrl must contain PNG bytes.',
+    })
+  })
+
   it('rejects PNG data URLs over the configured decoded byte limit', () => {
     expect(
       validatePublishInput(
-        { ...validPayload(), dieImageDataUrl: 'data:image/png;base64,AAAAAA==' },
-        { maxPngBytes: 2 },
+        { ...validPayload(), dieImageDataUrl: 'data:image/png;base64,iVBORw0KGgoA' },
+        { maxPngBytes: 8 },
       ),
     ).toEqual({
       ok: false,
-      message: 'dieImageDataUrl must be 2 bytes or smaller.',
+      message: 'dieImageDataUrl must be 8 bytes or smaller.',
     })
     expect(
       validatePublishInput(
         {
           ...validPayload(),
-          dieImageDataUrl: 'data:image/png;base64,AA==',
-          posterImageDataUrl: 'data:image/png;base64,AAAAAA==',
+          dieImageDataUrl: png,
+          posterImageDataUrl: 'data:image/png;base64,iVBORw0KGgoA',
         },
-        { maxPngBytes: 2 },
+        { maxPngBytes: 8 },
       ),
     ).toEqual({
       ok: false,
-      message: 'posterImageDataUrl must be 2 bytes or smaller.',
+      message: 'posterImageDataUrl must be 8 bytes or smaller.',
     })
   })
 })

@@ -31,6 +31,7 @@ import {
 import { resolveTileDetail } from '../../../visual/tileDetail'
 import { DEFAULT_LAYER_VISIBILITY, type ChipLayerVisibility } from '../layerVisibility'
 import { resolveFreeformVertices } from '../../../domain/die/freeformVertices'
+import { isEditableTarget } from '../useEditorShortcuts'
 
 const GRID = 16
 const MIN_BLOCK = 48
@@ -89,7 +90,15 @@ export function ChipStage({
     () => rafThrottle((compute: () => Project['blocks']) => setPreviewBlocks(compute())),
     [],
   )
+  const scheduleVertexMove = useMemo(
+    () =>
+      rafThrottle((move: () => void) => {
+        move()
+      }),
+    [],
+  )
   useEffect(() => () => scheduleReflowPreview.cancel(), [scheduleReflowPreview])
+  useEffect(() => () => scheduleVertexMove.cancel(), [scheduleVertexMove])
   useEffect(() => {
     if (!runAmbientRaf || typeof requestAnimationFrame !== 'function') {
       return
@@ -155,6 +164,8 @@ export function ChipStage({
   )
   const activeFreeformVertex =
     displayProject.die.shape === 'freeform' &&
+    selectedBlockId === null &&
+    selectedStudioItem === null &&
     selectedFreeformVertex !== null &&
     selectedFreeformVertex < freeformVertices.length
       ? selectedFreeformVertex
@@ -163,6 +174,7 @@ export function ChipStage({
     if (activeFreeformVertex === null || displayProject.die.shape !== 'freeform') return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Delete' && event.key !== 'Backspace') return
+      if (isEditableTarget(event.target)) return
       if (freeformVertices.length <= 3) return
       event.preventDefault()
       onDeleteFreeformVertex?.(activeFreeformVertex)
@@ -517,11 +529,22 @@ export function ChipStage({
                         stroke="#07131f"
                         strokeWidth={2}
                         draggable
-                        onClick={() => setSelectedFreeformVertex(index)}
-                        onTap={() => setSelectedFreeformVertex(index)}
+                        onClick={() => {
+                          onSelectBlock(null)
+                          onSelectStudioItem(null)
+                          setSelectedFreeformVertex(index)
+                        }}
+                        onTap={() => {
+                          onSelectBlock(null)
+                          onSelectStudioItem(null)
+                          setSelectedFreeformVertex(index)
+                        }}
                         onDragStart={() => setSelectedFreeformVertex(index)}
-                        onDragMove={moveVertex}
-                        onDragEnd={moveVertex}
+                        onDragMove={(event) => scheduleVertexMove(() => moveVertex(event))}
+                        onDragEnd={(event) => {
+                          scheduleVertexMove.cancel()
+                          moveVertex(event)
+                        }}
                       />
                     )
                   })}

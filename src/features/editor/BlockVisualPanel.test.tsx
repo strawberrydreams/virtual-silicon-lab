@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Block } from '../../domain/project'
 import { BlockVisualPanel } from './BlockVisualPanel'
+import { validateTileImageDataUrl } from './tileImageValidation'
 
 const block: Block = {
   id: 'tile-1',
@@ -18,6 +19,31 @@ const block: Block = {
 }
 
 describe('BlockVisualPanel', () => {
+  it('accepts bounded raster data URLs and rejects remote or oversized image values', () => {
+    expect(validateTileImageDataUrl('data:image/png;base64,YWJj')).toBeNull()
+    expect(validateTileImageDataUrl('https://example.com/tile.png')).toMatch(/embedded image/i)
+    expect(validateTileImageDataUrl(`data:image/png;base64,${'a'.repeat(2_800_000)}`)).toMatch(
+      /too large/i,
+    )
+  })
+
+  it('does not persist a remote tile image URL', async () => {
+    const onChange = vi.fn()
+    render(
+      <BlockVisualPanel
+        block={block}
+        chipFinish="gloss"
+        onChange={onChange}
+        onSetBlockFinish={vi.fn()}
+      />,
+    )
+
+    await userEvent.type(screen.getByLabelText('Tile image URL'), 'https://example.com/tile.png')
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(/embedded image/i)
+  })
+
   it('updates and clears a selected tile custom image URL', async () => {
     const onChange = vi.fn()
     render(

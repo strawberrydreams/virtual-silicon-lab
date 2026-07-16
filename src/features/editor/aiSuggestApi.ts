@@ -23,7 +23,7 @@ export const liveAiSuggestApi: AiSuggestApi = {
   async generateSuggestions(context) {
     let res: Response
     try {
-      res = await fetch('/api/ai/suggest-layout', {
+      res = await apiFetch('/api/ai/suggest-layout', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ context }),
@@ -37,3 +37,4 @@ export const liveAiSuggestApi: AiSuggestApi = {
     return body.suggestions
   },
 }
+import { apiFetch } from '../../lib/apiUrl'

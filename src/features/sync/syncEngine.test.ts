@@ -3,7 +3,8 @@ import type { Project } from '../../domain/project'
 import { createProject } from '../../domain/projectFactory'
 import type { ProjectRepository } from '../../storage/projectRepository'
 import type { SyncApi, SyncedProjectDto } from './syncApi'
-import { runSyncPass } from './syncEngine'
+import { createSyncPassState, runSyncPass } from './syncEngine'
+import { createMemorySyncTombstoneStore } from './syncTombstoneStore'
 
 function memoryRepo(seed: Project[] = []): ProjectRepository {
   const byId = new Map(seed.map((p) => [p.id, p]))
@@ -85,5 +86,34 @@ describe('runSyncPass', () => {
 
     expect(await local.get('p1')).toEqual(project)
     expect(push).not.toHaveBeenCalled()
+  })
+
+  it('pushes a pending local tombstone instead of resurrecting the remote project', async () => {
+    const remote = createProject('Remote', 'p1', 100)
+    const local = memoryRepo()
+    const tombstones = createMemorySyncTombstoneStore([{ id: 'p1', updatedAt: 200, deleted: true }])
+    const api = fakeApi([liveDto(remote)])
+
+    await runSyncPass(local, api, tombstones)
+
+    expect(api.remove).toHaveBeenCalledWith('p1')
+    expect(await local.get('p1')).toBeUndefined()
+    expect(await tombstones.list()).toEqual([])
+  })
+
+  it('uses an incremental cursor after caching the initial remote snapshot', async () => {
+    const first = createProject('First', 'p1', 100)
+    const second = createProject('Second', 'p2', 200)
+    const api = fakeApi([liveDto(first)])
+    const state = createSyncPassState()
+
+    await runSyncPass(memoryRepo(), api, createMemorySyncTombstoneStore(), state)
+    vi.mocked(api.pull).mockResolvedValueOnce([liveDto(second)])
+    await runSyncPass(memoryRepo([first]), api, createMemorySyncTombstoneStore(), state)
+
+    expect(api.pull).toHaveBeenNthCalledWith(1, 0)
+    expect(api.pull).toHaveBeenNthCalledWith(2, 100)
+    expect(state.remoteById.has('p1')).toBe(true)
+    expect(state.remoteById.has('p2')).toBe(true)
   })
 })

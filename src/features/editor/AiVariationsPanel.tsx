@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { deriveAiVariationContext } from '../../domain/ai/deriveAiVariationContext'
 import type { Project } from '../../domain/project'
+import { migrateProject } from '../../domain/projectMigration'
 import { AiApiError, AiServerUnreachableError } from './aiVariationsApi'
 import { liveAiVariationsApi, type AiVariationsApi } from './aiVariationsApi'
 import { MobileChipPreview } from './MobileChipPreview'
@@ -42,7 +43,7 @@ export function AiVariationsPanel({ project, onSaveVariation, api = liveAiVariat
     setSavedIndices(new Set())
     try {
       const next = await api.generateVariations(deriveAiVariationContext(project), count)
-      setVariations(next)
+      setVariations(next.map((variation) => migrateProject(variation)))
     } catch (caught) {
       setError(messageForError(caught))
     } finally {

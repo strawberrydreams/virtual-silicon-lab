@@ -14,6 +14,15 @@ describe('GET /api/health', () => {
     })
   })
 
+  it('sets defensive security headers', async () => {
+    const { app } = createTestApp()
+    const response = await app.request('/api/health')
+
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('x-frame-options')).toBe('DENY')
+    expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+  })
+
   it('returns 404 for unknown api routes', async () => {
     const { app } = createTestApp()
     const res = await app.request('/api/nope')

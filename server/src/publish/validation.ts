@@ -36,6 +36,14 @@ function validatePngDataUrl(
   if (decodedBase64Bytes(value) > maxBytes) {
     return { ok: false, message: `${field} must be ${maxBytes} bytes or smaller.` }
   }
+  const base64 = value
+    .slice(value.indexOf(',') + 1)
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+  const signature = Buffer.from(base64, 'base64').subarray(0, 8)
+  if (!signature.equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    return { ok: false, message: `${field} must contain PNG bytes.` }
+  }
   return { ok: true, value }
 }
 

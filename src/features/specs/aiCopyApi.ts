@@ -40,7 +40,7 @@ export const liveAiCopyApi: AiCopyApi = {
   async generateCopy(context) {
     let res: Response
     try {
-      res = await fetch('/api/ai/generate-copy', {
+      res = await apiFetch('/api/ai/generate-copy', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ context }),
@@ -54,3 +54,4 @@ export const liveAiCopyApi: AiCopyApi = {
     return body.spec
   },
 }
+import { apiFetch } from '../../lib/apiUrl'

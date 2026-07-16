@@ -82,12 +82,19 @@ export function accountRoutes({
     if (emailProvider === undefined) return
     const baseUrl = resolvePublicBaseUrl(c.req.url, publicBaseUrl)
     const url = `${baseUrl}${input.path}`
+    const escapeHtml = (value: string) =>
+      value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
     try {
       await emailProvider.sendEmail({
         to: input.to,
         subject: input.subject,
         text: `${input.intro}\n\n${url}`,
-        html: `<p>${input.intro}</p><p><a href="${url}">${url}</a></p>`,
+        html: `<p>${escapeHtml(input.intro)}</p><p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`,
       })
     } catch (error) {
       console.error(`Failed to send account email to ${input.to}:`, error)
@@ -113,7 +120,13 @@ export function accountRoutes({
     if (user === 'email-taken') {
       return fail(c, 409, 'EMAIL_TAKEN', 'An account with this email already exists.')
     }
-    const token = issueToken(db, 'email_verification_tokens', user.id, EMAIL_VERIFICATION_TTL_MS, now)
+    const token = issueToken(
+      db,
+      'email_verification_tokens',
+      user.id,
+      EMAIL_VERIFICATION_TTL_MS,
+      now,
+    )
     await sendAccountEmail(c, {
       to: user.email,
       subject: 'Verify your Virtual Silicon Lab account',
@@ -128,9 +141,11 @@ export function accountRoutes({
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
     const token = typeof body?.token === 'string' ? body.token : ''
     const userId = token === '' ? null : consumeToken(db, 'email_verification_tokens', token, now)
-    if (userId === null) return fail(c, 400, 'INVALID_TOKEN', 'Verification link is invalid or expired.')
+    if (userId === null)
+      return fail(c, 400, 'INVALID_TOKEN', 'Verification link is invalid or expired.')
     const user = markEmailVerified(db, userId, now)
-    if (user === null) return fail(c, 400, 'INVALID_TOKEN', 'Verification link is invalid or expired.')
+    if (user === null)
+      return fail(c, 400, 'INVALID_TOKEN', 'Verification link is invalid or expired.')
     return c.json({ user })
   })
 

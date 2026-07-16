@@ -46,4 +46,11 @@ describe('validateSyncPush', () => {
       message: 'Project updatedAt must be a finite number.',
     })
   })
+
+  it('rejects project JSON larger than the configured byte limit', () => {
+    expect(validateSyncPush({ id: 'p1', updatedAt: 1, name: 'large' }, 'p1', 10)).toEqual({
+      ok: false,
+      message: 'Project snapshot must be 10 bytes or smaller.',
+    })
+  })
 })

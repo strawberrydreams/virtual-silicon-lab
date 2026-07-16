@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Project } from '@domain/project'
+import { migrateProject } from '@domain/projectMigration'
 import type { AppDeps } from '../app'
 import { getChipLineage, getPublicPublishedChipBySlug } from '../publish/service'
 import { resolvePublicBaseUrl } from './baseUrl'
@@ -26,11 +27,20 @@ export function shareRoutes({ db, publicBaseUrl, imageStore, galleryLockdown = f
   })
 
   routes.get('/s/:slug', (c) => {
-    if (galleryLockdown) return c.html(renderNotFoundHtml({ baseUrl: resolvePublicBaseUrl(c.req.url, publicBaseUrl) }), 410)
+    if (galleryLockdown)
+      return c.html(
+        renderNotFoundHtml({ baseUrl: resolvePublicBaseUrl(c.req.url, publicBaseUrl) }),
+        410,
+      )
     const baseUrl = resolvePublicBaseUrl(c.req.url, publicBaseUrl)
     const chip = getPublicPublishedChipBySlug(db, c.req.param('slug'))
     if (chip === null) return c.html(renderNotFoundHtml({ baseUrl }), 404)
-    const project = JSON.parse(chip.projectJson) as Project
+    let project: Project
+    try {
+      project = migrateProject(JSON.parse(chip.projectJson))
+    } catch {
+      return c.html(renderNotFoundHtml({ baseUrl }), 404)
+    }
     const parent = getChipLineage(db, chip.slug)?.ancestors.at(-1)
     const remixedFrom =
       parent && !('hidden' in parent) ? { slug: parent.slug, title: parent.title } : undefined

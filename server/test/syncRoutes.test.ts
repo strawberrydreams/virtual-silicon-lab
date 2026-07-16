@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createTestApp, jsonRequest, sessionCookie, VALID_SIGNUP } from './helpers'
 
 async function signUp(app: ReturnType<typeof createTestApp>['app'], email: string) {
-  const res = await app.request(
-    '/api/auth/signup',
-    jsonRequest('POST', { ...VALID_SIGNUP, email }),
-  )
+  const res = await app.request('/api/auth/signup', jsonRequest('POST', { ...VALID_SIGNUP, email }))
   return sessionCookie(res)
 }
 
@@ -38,9 +35,7 @@ describe('sync routes', () => {
 
     const pull = await app.request('/api/sync/projects', { headers: { cookie } })
     expect(await pull.json()).toEqual({
-      projects: [
-        { projectId: 'p1', updatedAt: 100, deleted: false, project: project('p1', 100) },
-      ],
+      projects: [{ projectId: 'p1', updatedAt: 100, deleted: false, project: project('p1', 100) }],
     })
   })
 
@@ -74,16 +69,17 @@ describe('sync routes', () => {
     const cookie = await signUp(app, 'ada@example.com')
     await app.request('/api/sync/projects/p1', jsonRequest('PUT', project('p1', 100), cookie))
 
-    const del = await app.request('/api/sync/projects/p1', { method: 'DELETE', headers: { cookie } })
+    const del = await app.request('/api/sync/projects/p1', {
+      method: 'DELETE',
+      headers: { cookie },
+    })
     const delBody = (await del.json()) as { project: { deleted: boolean; project: unknown } }
     expect(delBody.project.deleted).toBe(true)
     expect(delBody.project.project).toBeNull()
 
     const pull = await app.request('/api/sync/projects', { headers: { cookie } })
     const body = (await pull.json()) as { projects: { projectId: string; deleted: boolean }[] }
-    expect(body.projects).toEqual([
-      expect.objectContaining({ projectId: 'p1', deleted: true }),
-    ])
+    expect(body.projects).toEqual([expect.objectContaining({ projectId: 'p1', deleted: true })])
   })
 
   it('rejects a push whose body id does not match the url', async () => {
@@ -105,5 +101,23 @@ describe('sync routes', () => {
 
     const bobPull = await app.request('/api/sync/projects', { headers: { cookie: bob } })
     expect(await bobPull.json()).toEqual({ projects: [] })
+  })
+
+  it('caps the number of synced project ids per user', async () => {
+    const { app } = createTestApp(Date.now, { syncMaxProjects: 1 })
+    const cookie = await signUp(app, 'ada@example.com')
+    expect(
+      (await app.request('/api/sync/projects/p1', jsonRequest('PUT', project('p1', 1), cookie)))
+        .status,
+    ).toBe(200)
+
+    const limited = await app.request(
+      '/api/sync/projects/p2',
+      jsonRequest('PUT', project('p2', 2), cookie),
+    )
+    expect(limited.status).toBe(400)
+    expect(((await limited.json()) as { error: { code: string } }).error.code).toBe(
+      'PROJECT_LIMIT_REACHED',
+    )
   })
 })

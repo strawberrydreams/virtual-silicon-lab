@@ -77,9 +77,7 @@ export function VerifyEmailPage() {
       {status === 'done' && (
         <section className={`${panelClass} mt-8`}>
           <h2 className="text-sm uppercase tracking-[0.18em]">Email Verified</h2>
-          <p className="mt-3 text-sm text-[var(--v2-muted)]">
-            Your publishing account is ready.
-          </p>
+          <p className="mt-3 text-sm text-[var(--v2-muted)]">Your publishing account is ready.</p>
           <Link className={buttonClass} to="/account">
             Account
           </Link>
@@ -531,6 +529,7 @@ function ProfilePanel() {
         className="mt-6 border-t border-[var(--v2-border)] pt-6"
         onSubmit={(e) => {
           e.preventDefault()
+          if (!window.confirm('Permanently delete this account and all of its data?')) return
           void run(() => auth.deleteAccount(deletePassword), null)
         }}
       >

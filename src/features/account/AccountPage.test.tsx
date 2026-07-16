@@ -206,6 +206,7 @@ describe('AccountPage profile management', () => {
   })
 
   it('deletes the account after password confirmation', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
     const api = authedApi()
     renderAccountPage(api)
 
@@ -217,6 +218,7 @@ describe('AccountPage profile management', () => {
   })
 
   it('surfaces a wrong delete password without leaving the profile', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
     const api = authedApi({
       deleteAccount: vi
         .fn()

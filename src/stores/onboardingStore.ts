@@ -37,7 +37,7 @@ export function createOnboardingStore() {
   return createStore<OnboardingState>((set) => ({
     editorTourDismissed: persisted.editorTourDismissed === true,
     dismissEditorTour() {
-      writePersisted({ editorTourDismissed: true })
+      writePersisted({ ...persisted, editorTourDismissed: true })
       set({ editorTourDismissed: true })
     },
   }))

@@ -2,8 +2,5 @@
   command = "npm run build"
   publish = "dist"
 
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
-
+# `npm run build` writes dist/_redirects. Set VSL_NETLIFY_PROXY_ORIGIN in
+# Netlify to proxy /api, /s, and /uploads before the SPA fallback.

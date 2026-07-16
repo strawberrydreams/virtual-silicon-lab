@@ -1,5 +1,6 @@
 import type { ProjectRepository } from '../../storage/projectRepository'
 import type { SyncApi } from './syncApi'
+import { createMemorySyncTombstoneStore, type SyncTombstoneStore } from './syncTombstoneStore'
 
 export type SyncAuthGate = { authenticated: boolean }
 
@@ -9,6 +10,8 @@ export function createSyncingRepository(
   local: ProjectRepository,
   api: SyncApi,
   gate: SyncAuthGate,
+  tombstones: SyncTombstoneStore = createMemorySyncTombstoneStore(),
+  now: () => number = Date.now,
 ): ProjectRepository {
   async function bestEffort(action: () => Promise<unknown>): Promise<void> {
     try {
@@ -26,8 +29,23 @@ export function createSyncingRepository(
       if (gate.authenticated) await bestEffort(() => api.push(project))
     },
     async remove(id) {
-      await local.remove(id)
-      if (gate.authenticated) await bestEffort(() => api.remove(id))
+      if (!gate.authenticated) {
+        await local.remove(id)
+        return
+      }
+      await tombstones.put({ id, updatedAt: now(), deleted: true })
+      try {
+        await local.remove(id)
+      } catch (error) {
+        await tombstones.remove(id).catch(() => undefined)
+        throw error
+      }
+      try {
+        await api.remove(id)
+        await tombstones.remove(id)
+      } catch {
+        // The persistent local tombstone is retried by the next sync pass.
+      }
     },
   }
 }

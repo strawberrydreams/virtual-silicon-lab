@@ -26,7 +26,7 @@ export const liveAiVariationsApi: AiVariationsApi = {
   async generateVariations(context, count) {
     let response: Response
     try {
-      response = await fetch('/api/ai/generate-variations', {
+      response = await apiFetch('/api/ai/generate-variations', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ context, count }),
@@ -40,3 +40,4 @@ export const liveAiVariationsApi: AiVariationsApi = {
     return body.variations
   },
 }
+import { apiFetch } from '../../lib/apiUrl'

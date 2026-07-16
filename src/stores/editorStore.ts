@@ -182,7 +182,9 @@ export function createEditorStore(initialProject: Project, options: Options = {}
         azimuthRadians: camera.azimuthRadians,
         elevationRadians: camera.elevationRadians,
         zoom: camera.zoom,
-        ...(camera.targetNudge === undefined ? {} : { targetNudge: [...camera.targetNudge] as const }),
+        ...(camera.targetNudge === undefined
+          ? {}
+          : { targetNudge: [...camera.targetNudge] as const }),
         ...(camera.fov === undefined ? {} : { fov: camera.fov }),
       }
     }
@@ -208,7 +210,9 @@ export function createEditorStore(initialProject: Project, options: Options = {}
       return JSON.stringify(left) === JSON.stringify(right)
     }
 
-    function cloneScene3DEnvironment(environment: Scene3DEnvironmentSettings): Scene3DEnvironmentSettings {
+    function cloneScene3DEnvironment(
+      environment: Scene3DEnvironmentSettings,
+    ): Scene3DEnvironmentSettings {
       return {
         topColor: environment.topColor,
         bottomColor: environment.bottomColor,
@@ -313,29 +317,22 @@ export function createEditorStore(initialProject: Project, options: Options = {}
 
     function swapZIndex(direction: 'forward' | 'backward') {
       const { project, selectedBlockId } = get()
-      const current = project.blocks.find((block) => block.id === selectedBlockId)
-      if (current === undefined) return
-
-      const candidates = project.blocks.filter((block) =>
-        direction === 'forward' ? block.zIndex > current.zIndex : block.zIndex < current.zIndex,
-      )
-      if (candidates.length === 0) return
-
-      const neighbor = candidates.reduce((best, block) =>
-        direction === 'forward'
-          ? block.zIndex < best.zIndex
-            ? block
-            : best
-          : block.zIndex > best.zIndex
-            ? block
-            : best,
-      )
-
-      const blocks = project.blocks.map((block) => {
-        if (block.id === current.id) return { ...block, zIndex: neighbor.zIndex }
-        if (block.id === neighbor.id) return { ...block, zIndex: current.zIndex }
-        return block
-      })
+      const ordered = project.blocks
+        .map((block, index) => ({ block, index }))
+        .sort((a, b) => a.block.zIndex - b.block.zIndex || a.index - b.index)
+      const currentIndex = ordered.findIndex(({ block }) => block.id === selectedBlockId)
+      if (currentIndex < 0) return
+      const neighborIndex = direction === 'forward' ? currentIndex + 1 : currentIndex - 1
+      if (neighborIndex < 0 || neighborIndex >= ordered.length) return
+      ;[ordered[currentIndex], ordered[neighborIndex]] = [
+        ordered[neighborIndex],
+        ordered[currentIndex],
+      ]
+      const zIndexById = new Map(ordered.map(({ block }, index) => [block.id, index]))
+      const blocks = project.blocks.map((block) => ({
+        ...block,
+        zIndex: zIndexById.get(block.id) ?? block.zIndex,
+      }))
       commit(replaceBlocks(project, blocks))
     }
 
@@ -836,13 +833,14 @@ export function createEditorStore(initialProject: Project, options: Options = {}
         const { project } = get()
         const nextCamera = cloneScene3DCamera(camera)
         if (sameScene3DCamera(project.scene3d?.camera, nextCamera)) return
-        commit({
-          ...project,
-          scene3d: {
-            ...project.scene3d,
-            camera: nextCamera,
+        commit(
+          {
+            ...project,
+            scene3d: { ...project.scene3d, camera: nextCamera },
           },
-        })
+          {},
+          'scene3d-camera',
+        )
       },
 
       resetScene3DCamera() {
@@ -859,13 +857,14 @@ export function createEditorStore(initialProject: Project, options: Options = {}
         const { project } = get()
         const nextLighting = cloneScene3DLighting(lighting)
         if (sameScene3DLighting(project.scene3d?.lighting, nextLighting)) return
-        commit({
-          ...project,
-          scene3d: {
-            ...project.scene3d,
-            lighting: nextLighting,
+        commit(
+          {
+            ...project,
+            scene3d: { ...project.scene3d, lighting: nextLighting },
           },
-        })
+          {},
+          'scene3d-lighting',
+        )
       },
 
       resetScene3DLighting() {
@@ -882,13 +881,14 @@ export function createEditorStore(initialProject: Project, options: Options = {}
         const { project } = get()
         const nextEnvironment = cloneScene3DEnvironment(environment)
         if (sameScene3DEnvironment(project.scene3d?.environment, nextEnvironment)) return
-        commit({
-          ...project,
-          scene3d: {
-            ...project.scene3d,
-            environment: nextEnvironment,
+        commit(
+          {
+            ...project,
+            scene3d: { ...project.scene3d, environment: nextEnvironment },
           },
-        })
+          {},
+          'scene3d-environment',
+        )
       },
 
       resetScene3DEnvironment() {
@@ -926,13 +926,14 @@ export function createEditorStore(initialProject: Project, options: Options = {}
         const { project } = get()
         const nextAnimation = cloneScene3DAnimation(animation)
         if (sameScene3DAnimation(project.scene3d?.animation, nextAnimation)) return
-        commit({
-          ...project,
-          scene3d: {
-            ...project.scene3d,
-            animation: nextAnimation,
+        commit(
+          {
+            ...project,
+            scene3d: { ...project.scene3d, animation: nextAnimation },
           },
-        })
+          {},
+          'scene3d-animation',
+        )
       },
 
       resetScene3DAnimation() {
@@ -947,7 +948,7 @@ export function createEditorStore(initialProject: Project, options: Options = {}
 
       setSpec(spec) {
         const { project } = get()
-        commit({ ...project, spec: { ...spec, features: [...spec.features] } })
+        commit({ ...project, spec: { ...spec, features: [...spec.features] } }, {}, 'set-spec')
       },
 
       addDecoration(kind) {

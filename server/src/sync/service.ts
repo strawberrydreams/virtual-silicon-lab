@@ -17,6 +17,19 @@ type SyncedProjectRow = {
 const SELECT_ONE =
   'SELECT project_id, project_json, updated_at, deleted_at FROM synced_projects WHERE user_id = ? AND project_id = ?'
 
+export function canCreateSyncedProject(
+  db: Database.Database,
+  userId: string,
+  projectId: string,
+  maxProjects: number,
+): boolean {
+  if (db.prepare(SELECT_ONE).get(userId, projectId) !== undefined) return true
+  const row = db
+    .prepare('SELECT COUNT(*) AS n FROM synced_projects WHERE user_id = ?')
+    .get(userId) as { n: number }
+  return row.n < maxProjects
+}
+
 function mapRow(row: SyncedProjectRow): SyncedProjectRecord {
   return {
     projectId: row.project_id,

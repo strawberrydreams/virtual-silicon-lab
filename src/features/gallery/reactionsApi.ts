@@ -32,29 +32,34 @@ function jsonInit(method: string, body: unknown): RequestInit {
 
 export const liveReactionsApi: ReactionsApi = {
   async like(chipId) {
-    const res = await ok(await fetch(`/api/published-chips/${chipId}/like`, { method: 'POST' }))
+    const res = await ok(await apiFetch(`/api/published-chips/${chipId}/like`, { method: 'POST' }))
     return (await res.json()) as LikeState
   },
   async unlike(chipId) {
-    const res = await ok(await fetch(`/api/published-chips/${chipId}/like`, { method: 'DELETE' }))
+    const res = await ok(
+      await apiFetch(`/api/published-chips/${chipId}/like`, { method: 'DELETE' }),
+    )
     return (await res.json()) as LikeState
   },
   async listComments(chipId) {
-    const res = await ok(await fetch(`/api/published-chips/${chipId}/comments`, { method: 'GET' }))
+    const res = await ok(
+      await apiFetch(`/api/published-chips/${chipId}/comments`, { method: 'GET' }),
+    )
     return ((await res.json()) as { comments: GalleryComment[] }).comments
   },
   async createComment(chipId, body) {
     const res = await ok(
-      await fetch(`/api/published-chips/${chipId}/comments`, jsonInit('POST', { body })),
+      await apiFetch(`/api/published-chips/${chipId}/comments`, jsonInit('POST', { body })),
     )
     return ((await res.json()) as { comment: GalleryComment }).comment
   },
   async deleteComment(chipId, commentId) {
     await ok(
-      await fetch(`/api/published-chips/${chipId}/comments/${commentId}`, { method: 'DELETE' }),
+      await apiFetch(`/api/published-chips/${chipId}/comments/${commentId}`, { method: 'DELETE' }),
     )
   },
   async reportChip(chipId, reason) {
-    await ok(await fetch('/api/reports', jsonInit('POST', { publishedChipId: chipId, reason })))
+    await ok(await apiFetch('/api/reports', jsonInit('POST', { publishedChipId: chipId, reason })))
   },
 }
+import { apiFetch } from '../../lib/apiUrl'

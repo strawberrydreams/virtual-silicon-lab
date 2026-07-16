@@ -14,4 +14,15 @@ describe('onboardingStore', () => {
     expect(first.getState().editorTourDismissed).toBe(true)
     expect(createOnboardingStore().getState().editorTourDismissed).toBe(true)
   })
+
+  it('preserves future persisted fields when dismissing the tour', () => {
+    localStorage.setItem('vsl.onboarding', JSON.stringify({ futureFlag: 'keep-me' }))
+
+    createOnboardingStore().getState().dismissEditorTour()
+
+    expect(JSON.parse(localStorage.getItem('vsl.onboarding') ?? '{}')).toEqual({
+      futureFlag: 'keep-me',
+      editorTourDismissed: true,
+    })
+  })
 })

@@ -6,6 +6,8 @@ import type { ProjectRepository } from '../storage/projectRepository'
 import { createResilientProjectRepository } from '../storage/resilientProjectRepository'
 import { createProjectStore } from './projectStore'
 
+// Repository construction is colocated with its provider so both use the same storage policy.
+// eslint-disable-next-line react-refresh/only-export-components
 export function createDefaultRepository(): ProjectRepository {
   return createResilientProjectRepository(
     createIndexedDbProjectRepository(),

@@ -1,4 +1,5 @@
 import type { Project } from '../../domain/project'
+import { apiFetch } from '../../lib/apiUrl'
 
 export type GallerySort = 'trending' | 'top' | 'newest'
 
@@ -65,7 +66,7 @@ const GATEWAY_ERROR_STATUSES = new Set([502, 503, 504])
 async function request(path: string): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(path)
+    res = await apiFetch(path)
   } catch {
     throw new ServerUnreachableError()
   }

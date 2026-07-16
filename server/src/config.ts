@@ -10,6 +10,11 @@ export type RuntimeConfig = {
   requireVerifiedPublish: boolean
   galleryLockdown: boolean
   adminEmails: string[]
+  syncMaxBytes: number
+  syncMaxProjects: number
+  requestMaxBytes: number
+  trustProxy: boolean
+  allowedOrigin?: string
   rateLimit?: {
     windowMs: number
     max: number
@@ -23,6 +28,9 @@ const DEVELOPMENT_SESSION_SECRET = 'dev-insecure-session-secret'
 const DEFAULT_UPLOAD_MAX_BYTES = 8 * 1024 * 1024
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000
 const DEFAULT_RATE_LIMIT_MAX = 120
+const DEFAULT_SYNC_MAX_BYTES = 5 * 1024 * 1024
+const DEFAULT_SYNC_MAX_PROJECTS = 200
+const DEFAULT_REQUEST_MAX_BYTES = 20 * 1024 * 1024
 const SENSITIVE_RATE_LIMIT_OVERRIDES = {
   'POST:/api/auth/login': { windowMs: DEFAULT_RATE_LIMIT_WINDOW_MS, max: 20 },
   'POST:/api/auth/signup': { windowMs: DEFAULT_RATE_LIMIT_WINDOW_MS, max: 10 },
@@ -91,6 +99,22 @@ export function loadRuntimeConfig(env: RuntimeEnv = process.env): RuntimeConfig 
   const requireVerifiedPublish = parseBoolean(env, 'VSL_REQUIRE_VERIFIED_PUBLISH', isProduction)
   const galleryLockdown = parseBoolean(env, 'VSL_GALLERY_LOCKDOWN', false)
   const adminEmails = parseAdminEmails(env)
+  const syncMaxBytes = readPositiveInteger(env, 'VSL_SYNC_MAX_BYTES', DEFAULT_SYNC_MAX_BYTES)
+  const syncMaxProjects = readPositiveInteger(
+    env,
+    'VSL_SYNC_MAX_PROJECTS',
+    DEFAULT_SYNC_MAX_PROJECTS,
+  )
+  const requestMaxBytes = readPositiveInteger(
+    env,
+    'VSL_REQUEST_MAX_BYTES',
+    DEFAULT_REQUEST_MAX_BYTES,
+  )
+  const trustProxy = parseBoolean(env, 'VSL_TRUST_PROXY', false)
+  const allowedOrigin =
+    env.VSL_ALLOWED_ORIGIN === undefined || env.VSL_ALLOWED_ORIGIN === ''
+      ? undefined
+      : parseBaseUrl(env.VSL_ALLOWED_ORIGIN, 'VSL_ALLOWED_ORIGIN')
 
   const sessionSecret = env.VSL_SESSION_SECRET
   if (isProduction) {
@@ -114,6 +138,11 @@ export function loadRuntimeConfig(env: RuntimeEnv = process.env): RuntimeConfig 
       requireVerifiedPublish,
       galleryLockdown,
       adminEmails,
+      syncMaxBytes,
+      syncMaxProjects,
+      requestMaxBytes,
+      trustProxy,
+      allowedOrigin,
       rateLimit: {
         windowMs: readPositiveInteger(
           env,
@@ -139,5 +168,10 @@ export function loadRuntimeConfig(env: RuntimeEnv = process.env): RuntimeConfig 
     requireVerifiedPublish,
     galleryLockdown,
     adminEmails,
+    syncMaxBytes,
+    syncMaxProjects,
+    requestMaxBytes,
+    trustProxy,
+    allowedOrigin,
   }
 }

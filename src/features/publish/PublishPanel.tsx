@@ -30,6 +30,7 @@ export function PublishPanel({ project, api = livePublishApi, captureImages }: P
   const [published, setPublished] = useState<PublishedChip | null>(null)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [capturePending, setCapturePending] = useState(false)
   // Reset the publish UI (and prime the loading flag) when the project or auth
   // status changes, derived during render so the effect only owns the async load.
   const fetchKey = `${project.id}:${auth.status}`
@@ -95,6 +96,10 @@ export function PublishPanel({ project, api = livePublishApi, captureImages }: P
   }
 
   async function publishSnapshot() {
+    if (captureImages === undefined) {
+      setCapturePending(true)
+      return
+    }
     await runAction(async () => {
       const images = readImages()
       const chip = await api.publish({
@@ -137,6 +142,47 @@ export function PublishPanel({ project, api = livePublishApi, captureImages }: P
       setMessage('Copy failed. Select and copy the link manually.')
     }
   }
+
+  useEffect(() => {
+    if (!capturePending) return
+    const frame = requestAnimationFrame(() => {
+      void (async () => {
+        setLoading(true)
+        setMessage(null)
+        try {
+          const dieImageDataUrl = dieStageRef.current?.toDataURL({
+            pixelRatio: DIE_EXPORT_PIXEL_RATIO,
+          })
+          const posterImageDataUrl = posterStageRef.current?.toDataURL({
+            pixelRatio: POSTER_EXPORT.pixelRatio,
+          })
+          if (!dieImageDataUrl || !posterImageDataUrl)
+            throw new Error('Export stages are not ready.')
+          const chip = await api.publish({
+            project,
+            title: project.name,
+            dieImageDataUrl,
+            posterImageDataUrl,
+            isPublic: published?.isPublic ?? false,
+          })
+          setPublished(chip)
+          setMessage(`Published v${chip.version}.`)
+        } catch (error) {
+          setMessage(
+            error instanceof ServerUnreachableError
+              ? 'Share server is unreachable. Local editing is unaffected.'
+              : error instanceof Error
+                ? error.message
+                : 'Publish request failed.',
+          )
+        } finally {
+          setLoading(false)
+          setCapturePending(false)
+        }
+      })()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [api, capturePending, project, published?.isPublic])
 
   if (auth.status === 'unknown') {
     return (
@@ -227,7 +273,7 @@ export function PublishPanel({ project, api = livePublishApi, captureImages }: P
           </>
         ) : null}
       </div>
-      {captureImages === undefined ? (
+      {captureImages === undefined && capturePending ? (
         <div
           className="pointer-events-none absolute left-[-10000px] top-[-10000px]"
           aria-hidden="true"

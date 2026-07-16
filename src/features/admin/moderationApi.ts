@@ -75,51 +75,76 @@ function jsonInit(method: string, body: unknown): RequestInit {
 
 export const liveModerationApi: ModerationApi = {
   async listReports(status) {
-    const res = await ok(await fetch(`/api/admin/reports?status=${status}`, { method: 'GET' }))
+    const res = await ok(await apiFetch(`/api/admin/reports?status=${status}`, { method: 'GET' }))
     return ((await res.json()) as { reports: AdminReport[] }).reports
   },
   async resolveReport(id, status) {
-    await ok(await fetch(`/api/admin/reports/${id}`, jsonInit('PATCH', { status })))
+    await ok(
+      await apiFetch(`/api/admin/reports/${encodeURIComponent(id)}`, jsonInit('PATCH', { status })),
+    )
   },
   async listChips() {
-    const res = await ok(await fetch('/api/admin/published-chips', { method: 'GET' }))
+    const res = await ok(await apiFetch('/api/admin/published-chips', { method: 'GET' }))
     return ((await res.json()) as { chips: ModerationChip[] }).chips
   },
   async hideChip(id, reason) {
     await ok(
-      await fetch(
-        `/api/admin/published-chips/${id}/hide`,
+      await apiFetch(
+        `/api/admin/published-chips/${encodeURIComponent(id)}/hide`,
         jsonInit('POST', { reason: reason ?? null }),
       ),
     )
   },
   async unhideChip(id) {
-    await ok(await fetch(`/api/admin/published-chips/${id}/unhide`, jsonInit('POST', {})))
+    await ok(
+      await apiFetch(
+        `/api/admin/published-chips/${encodeURIComponent(id)}/unhide`,
+        jsonInit('POST', {}),
+      ),
+    )
   },
   async deleteChip(id) {
-    await ok(await fetch(`/api/admin/published-chips/${id}`, { method: 'DELETE' }))
+    await ok(
+      await apiFetch(`/api/admin/published-chips/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    )
   },
   async featureChip(id) {
-    await ok(await fetch(`/api/admin/published-chips/${id}/feature`, { method: 'POST' }))
+    await ok(
+      await apiFetch(`/api/admin/published-chips/${encodeURIComponent(id)}/feature`, {
+        method: 'POST',
+      }),
+    )
   },
   async unfeatureChip(id) {
-    await ok(await fetch(`/api/admin/published-chips/${id}/unfeature`, { method: 'POST' }))
+    await ok(
+      await apiFetch(`/api/admin/published-chips/${encodeURIComponent(id)}/unfeature`, {
+        method: 'POST',
+      }),
+    )
   },
   async listCommentReports() {
-    const res = await ok(await fetch('/api/admin/comment-reports', { method: 'GET' }))
+    const res = await ok(await apiFetch('/api/admin/comment-reports', { method: 'GET' }))
     return ((await res.json()) as { reports: CommentReport[] }).reports
   },
   async hideComment(id) {
-    await ok(await fetch(`/api/admin/comments/${id}/hide`, { method: 'POST' }))
+    await ok(
+      await apiFetch(`/api/admin/comments/${encodeURIComponent(id)}/hide`, { method: 'POST' }),
+    )
   },
   async banUser(id, reason) {
-    await ok(await fetch(`/api/admin/users/${id}/ban`, jsonInit('POST', { reason: reason ?? null })))
+    await ok(
+      await apiFetch(
+        `/api/admin/users/${encodeURIComponent(id)}/ban`,
+        jsonInit('POST', { reason: reason ?? null }),
+      ),
+    )
   },
   async unbanUser(id) {
-    await ok(await fetch(`/api/admin/users/${id}/unban`, { method: 'POST' }))
+    await ok(await apiFetch(`/api/admin/users/${encodeURIComponent(id)}/unban`, { method: 'POST' }))
   },
   async listAudit() {
-    const res = await ok(await fetch('/api/admin/audit-log', { method: 'GET' }))
+    const res = await ok(await apiFetch('/api/admin/audit-log', { method: 'GET' }))
     return ((await res.json()) as { entries: AuditEntry[] }).entries
   },
 }
+import { apiFetch } from '../../lib/apiUrl'
